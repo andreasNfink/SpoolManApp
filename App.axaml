@@ -1,0 +1,19 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="SpoolManApp.App"
+             xmlns:local="using:SpoolManApp"
+             xmlns:converters="using:SpoolManApp.Converters"
+             RequestedThemeVariant="Dark">
+
+    <Application.Resources>
+        <converters:HexToColorConverter x:Key="HexToColorConverter"/>
+    </Application.Resources>
+
+    <Application.DataTemplates>
+        <local:ViewLocator/>
+    </Application.DataTemplates>
+  
+    <Application.Styles>
+        <FluentTheme />
+    </Application.Styles>
+</Application>

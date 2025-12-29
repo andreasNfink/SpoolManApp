@@ -1,0 +1,178 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:SpoolManApp.ViewModels"
+             xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
+             mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="800"
+             x:Class="SpoolManApp.Views.AnalysisView"
+             x:DataType="vm:AnalysisViewModel">
+
+  <Design.DataContext>
+    <vm:AnalysisViewModel />
+  </Design.DataContext>
+
+  <ScrollViewer Background="#1E1E1E">
+    <StackPanel Margin="20" Spacing="20">
+      
+      <!-- Header -->
+      <StackPanel Spacing="10">
+        <TextBlock Text="Filament Analysis" 
+                   FontSize="28" 
+                   FontWeight="Bold"
+                   Foreground="#E0E0E0"/>
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Button Content="Refresh Data" 
+                  Command="{Binding LoadDataCommand}"
+                  IsEnabled="{Binding !IsLoading}"/>
+          <TextBlock Text="{Binding StatusMessage}" 
+                     VerticalAlignment="Center"
+                     FontStyle="Italic"
+                     Foreground="#B0B0B0"/>
+          <ProgressBar IsIndeterminate="True" 
+                       IsVisible="{Binding IsLoading}"
+                       Width="100"/>
+        </StackPanel>
+      </StackPanel>
+
+      <!-- Total Statistics -->
+      <Border Background="#2D2D30" 
+              BorderBrush="#3F3F46"
+              BorderThickness="1"
+              CornerRadius="8" 
+              Padding="15">
+        <StackPanel Spacing="5">
+          <TextBlock Text="Total Filament" 
+                     FontSize="16" 
+                     FontWeight="SemiBold"
+                     Foreground="#E0E0E0"/>
+          <TextBlock FontSize="32" 
+                     FontWeight="Bold"
+                     Foreground="#4FC3F7">
+            <Run Text="{Binding TotalFilamentKg, StringFormat='{}{0:F2}'}"/>
+            <Run Text=" kg"/>
+          </TextBlock>
+        </StackPanel>
+      </Border>
+
+      <!-- Pie Charts Side by Side -->
+      <Grid ColumnDefinitions="*,10,*">
+        <!-- Filament by Type Pie Chart -->
+        <Border Grid.Column="0"
+                Background="#2D2D30" 
+                BorderBrush="#3F3F46" 
+                BorderThickness="1"
+                CornerRadius="8" 
+                Padding="20">
+          <StackPanel Spacing="15">
+            <TextBlock Text="Filament Amount by Type" 
+                       FontSize="20" 
+                       FontWeight="SemiBold"
+                       Foreground="#E0E0E0"/>
+            <lvc:PieChart Series="{Binding FilamentTypePieChart}"
+                          Height="400"
+                          LegendPosition="Right"/>
+          </StackPanel>
+        </Border>
+
+        <!-- Filament by Color Pie Chart -->
+        <Border Grid.Column="2"
+                Background="#2D2D30" 
+                BorderBrush="#3F3F46" 
+                BorderThickness="1"
+                CornerRadius="8" 
+                Padding="20">
+          <StackPanel Spacing="15">
+            <TextBlock Text="Filament Amount by Color" 
+                       FontSize="20" 
+                       FontWeight="SemiBold"
+                       Foreground="#E0E0E0"/>
+            <TextBlock Text="Top 10 colors (clustered by similarity)"
+                       FontSize="12"
+                       Foreground="#808080"
+                       FontStyle="Italic"/>
+            <lvc:PieChart Series="{Binding ColorPieChart}"
+                          Height="400"
+                          LegendPosition="Right"/>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- Color Cluster Pivot Grid -->
+      <Border Background="#2D2D30" 
+              BorderBrush="#3F3F46" 
+              BorderThickness="1"
+              CornerRadius="8" 
+              Padding="20">
+        <StackPanel Spacing="15">
+          <TextBlock Text="Filament by Color Cluster" 
+                     FontSize="20" 
+                     FontWeight="SemiBold"
+                     Foreground="#E0E0E0"/>
+          <TextBlock Text="Colors are grouped by similarity using CIEDE2000 color distance"
+                     FontSize="12"
+                     Foreground="#808080"
+                     FontStyle="Italic"/>
+          <TextBlock Text="{Binding ColorPivotData.Count, StringFormat='Rows: {0}'}"
+                     FontSize="12"
+                     Foreground="#FF6B6B"
+                     FontWeight="Bold"/>
+          
+          <DataGrid ItemsSource="{Binding ColorPivotData}"
+                    AutoGenerateColumns="False"
+                    GridLinesVisibility="All"
+                    IsReadOnly="True"
+                    Background="#252526"
+                    BorderBrush="#3F3F46"
+                    BorderThickness="1"
+                    MaxHeight="500"
+                    HeadersVisibility="Column"
+                    CanUserResizeColumns="True">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Color Name" 
+                                  Binding="{Binding ColorName}" 
+                                  Width="120"
+                                  Foreground="#E0E0E0"/>
+              <DataGridTextColumn Header="Hex" 
+                                  Binding="{Binding ColorHex}" 
+                                  Width="100"
+                                  FontFamily="Consolas"
+                                  Foreground="#B0B0B0"/>
+              <DataGridTextColumn Header="PLA (kg)" 
+                                  Binding="{Binding PLA, StringFormat='{}{0:F2}'}" 
+                                  Width="80"
+                                  Foreground="#E0E0E0"/>
+              <DataGridTextColumn Header="ABS (kg)" 
+                                  Binding="{Binding ABS, StringFormat='{}{0:F2}'}" 
+                                  Width="80"
+                                  Foreground="#E0E0E0"/>
+              <DataGridTextColumn Header="PETG (kg)" 
+                                  Binding="{Binding PETG, StringFormat='{}{0:F2}'}" 
+                                  Width="80"
+                                  Foreground="#E0E0E0"/>
+              <DataGridTextColumn Header="TPU (kg)" 
+                                  Binding="{Binding TPU, StringFormat='{}{0:F2}'}" 
+                                  Width="80"
+                                  Foreground="#E0E0E0"/>
+              <DataGridTextColumn Header="ASA (kg)" 
+                                  Binding="{Binding ASA, StringFormat='{}{0:F2}'}" 
+                                  Width="80"
+                                  Foreground="#E0E0E0"/>
+              <DataGridTextColumn Header="Other (kg)" 
+                                  Binding="{Binding Other, StringFormat='{}{0:F2}'}" 
+                                  Width="80"
+                                  Foreground="#E0E0E0"/>
+              <DataGridTextColumn Header="Total (kg)" 
+                                  Binding="{Binding TotalKg, StringFormat='{}{0:F2}'}" 
+                                  Width="100"
+                                  FontWeight="Bold"
+                                  Foreground="#4FC3F7"/>
+            </DataGrid.Columns>
+          </DataGrid>
+        </StackPanel>
+      </Border>
+
+    </StackPanel>
+  </ScrollViewer>
+
+</UserControl>
