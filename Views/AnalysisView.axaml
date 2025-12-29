@@ -118,57 +118,54 @@
                      Foreground="#FF6B6B"
                      FontWeight="Bold"/>
           
-          <DataGrid ItemsSource="{Binding ColorPivotData}"
-                    AutoGenerateColumns="False"
-                    GridLinesVisibility="All"
-                    IsReadOnly="True"
-                    Background="#252526"
-                    BorderBrush="#3F3F46"
-                    BorderThickness="1"
-                    MaxHeight="500"
-                    HeadersVisibility="Column"
-                    CanUserResizeColumns="True">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="Color Name" 
-                                  Binding="{Binding ColorName}" 
-                                  Width="120"
-                                  Foreground="#E0E0E0"/>
-              <DataGridTextColumn Header="Hex" 
-                                  Binding="{Binding ColorHex}" 
-                                  Width="100"
-                                  FontFamily="Consolas"
-                                  Foreground="#B0B0B0"/>
-              <DataGridTextColumn Header="PLA (kg)" 
-                                  Binding="{Binding PLA, StringFormat='{}{0:F2}'}" 
-                                  Width="80"
-                                  Foreground="#E0E0E0"/>
-              <DataGridTextColumn Header="ABS (kg)" 
-                                  Binding="{Binding ABS, StringFormat='{}{0:F2}'}" 
-                                  Width="80"
-                                  Foreground="#E0E0E0"/>
-              <DataGridTextColumn Header="PETG (kg)" 
-                                  Binding="{Binding PETG, StringFormat='{}{0:F2}'}" 
-                                  Width="80"
-                                  Foreground="#E0E0E0"/>
-              <DataGridTextColumn Header="TPU (kg)" 
-                                  Binding="{Binding TPU, StringFormat='{}{0:F2}'}" 
-                                  Width="80"
-                                  Foreground="#E0E0E0"/>
-              <DataGridTextColumn Header="ASA (kg)" 
-                                  Binding="{Binding ASA, StringFormat='{}{0:F2}'}" 
-                                  Width="80"
-                                  Foreground="#E0E0E0"/>
-              <DataGridTextColumn Header="Other (kg)" 
-                                  Binding="{Binding Other, StringFormat='{}{0:F2}'}" 
-                                  Width="80"
-                                  Foreground="#E0E0E0"/>
-              <DataGridTextColumn Header="Total (kg)" 
-                                  Binding="{Binding TotalKg, StringFormat='{}{0:F2}'}" 
-                                  Width="100"
-                                  FontWeight="Bold"
-                                  Foreground="#4FC3F7"/>
-            </DataGrid.Columns>
-          </DataGrid>
+          <!-- Manual pivot table using an ItemsControl (more reliable than DataGrid for now) -->
+          <Grid ColumnDefinitions="70,140,110,85,85,85,85,95,85,95,110"
+                Margin="0,0,0,6">
+            <Border Background="#2D2D30" BorderBrush="#3F3F46" BorderThickness="0,0,0,1" Grid.ColumnSpan="11">
+              <Grid ColumnDefinitions="70,140,110,85,85,85,85,95,85,95,110" Height="32" VerticalAlignment="Center">
+                <TextBlock Text="Color" Foreground="#E0E0E0" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                <TextBlock Text="Color Name" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="1"/>
+                <TextBlock Text="Hex" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="2"/>
+                <TextBlock Text="PLA (kg)" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="3"/>
+                <TextBlock Text="ABS (kg)" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="4"/>
+                <TextBlock Text="PETG (kg)" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="5"/>
+                <TextBlock Text="TPU (kg)" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="6"/>
+                <TextBlock Text="Nylon (kg)" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="7"/>
+                <TextBlock Text="ASA (kg)" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="8"/>
+                <TextBlock Text="PC (kg)" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="9"/>
+                <TextBlock Text="Total (kg)" Foreground="#4FC3F7" FontWeight="Bold" VerticalAlignment="Center" Grid.Column="10"/>
+              </Grid>
+            </Border>
+          </Grid>
+
+          <ScrollViewer Height="360" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding ColorPivotData}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Border Background="#1F1F1F" BorderBrush="#3F3F46" BorderThickness="0,0,0,1" Padding="6,4" CornerRadius="2">
+                    <Grid ColumnDefinitions="70,140,110,85,85,85,85,95,85,95,110" VerticalAlignment="Center">
+                      <Border Width="40" Height="22" CornerRadius="4" BorderBrush="#505050" BorderThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Border.Background>
+                          <SolidColorBrush Color="{Binding ColorHex, Converter={StaticResource HexToColorConverter}}"/>
+                        </Border.Background>
+                      </Border>
+
+                      <TextBlock Text="{Binding ColorName}" Grid.Column="1" Foreground="#E0E0E0" VerticalAlignment="Center"/>
+                      <TextBlock Text="{Binding ColorHex}" Grid.Column="2" Foreground="#E0E0E0" VerticalAlignment="Center" FontFamily="Consolas"/>
+                      <TextBlock Text="{Binding PLA, StringFormat='{}{0:F2}'}" Grid.Column="3" Foreground="#E0E0E0" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                      <TextBlock Text="{Binding ABS, StringFormat='{}{0:F2}'}" Grid.Column="4" Foreground="#E0E0E0" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                      <TextBlock Text="{Binding PETG, StringFormat='{}{0:F2}'}" Grid.Column="5" Foreground="#E0E0E0" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                      <TextBlock Text="{Binding TPU, StringFormat='{}{0:F2}'}" Grid.Column="6" Foreground="#E0E0E0" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                      <TextBlock Text="{Binding Nylon, StringFormat='{}{0:F2}'}" Grid.Column="7" Foreground="#E0E0E0" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                      <TextBlock Text="{Binding ASA, StringFormat='{}{0:F2}'}" Grid.Column="8" Foreground="#E0E0E0" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                      <TextBlock Text="{Binding PC, StringFormat='{}{0:F2}'}" Grid.Column="9" Foreground="#E0E0E0" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                      <TextBlock Text="{Binding TotalKg, StringFormat='{}{0:F2}'}" Grid.Column="10" Foreground="#4FC3F7" FontWeight="Bold" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
         </StackPanel>
       </Border>
 

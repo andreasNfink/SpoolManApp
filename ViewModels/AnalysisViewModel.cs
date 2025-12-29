@@ -219,12 +219,45 @@ public partial class AnalysisViewModel : ViewModelBase
             })
             .ToList();
 
-        // Cluster colors
+        // Cluster colors and map every original color to the nearest cluster key
         var colorWeights = colorMaterialGroups
             .GroupBy(x => x.Color)
             .ToDictionary(g => g.Key, g => g.Sum(x => x.WeightKg));
 
         var clusteredColors = _colorService.ClusterColors(colorWeights, threshold: 25.0);
+        var clusterKeys = clusteredColors.Keys.ToList();
+
+        var colorToCluster = new Dictionary<string, string>();
+        foreach (var originalColor in colorWeights.Keys)
+        {
+            // Find nearest cluster representative by RGB distance
+            var nearest = clusterKeys
+                .Select(k => new { Key = k, Distance = CalculateColorDistance(k, originalColor) })
+                .OrderBy(x => x.Distance)
+                .FirstOrDefault();
+
+            var mapped = (nearest != null && nearest.Distance <= 35.0) ? nearest.Key : originalColor;
+            colorToCluster[originalColor] = mapped;
+
+            if (!clusterKeys.Contains(mapped))
+                clusterKeys.Add(mapped);
+        }
+
+        var clusteredData = colorMaterialGroups
+            .Select(x => new
+            {
+                Cluster = colorToCluster[x.Color],
+                x.Material,
+                x.WeightKg
+            })
+            .GroupBy(x => new { x.Cluster, x.Material })
+            .Select(g => new
+            {
+                g.Key.Cluster,
+                g.Key.Material,
+                WeightKg = g.Sum(x => x.WeightKg)
+            })
+            .ToList();
 
         // Create pivot grid data
         var materials = coloredSpools
@@ -235,22 +268,7 @@ public partial class AnalysisViewModel : ViewModelBase
 
         var pivotRows = new List<PivotGridRow>();
 
-        // Create a mapping of original colors to cluster representatives
-        var colorToCluster = new Dictionary<string, string>();
-        foreach (var originalColor in colorWeights.Keys)
-        {
-            var clusterRep = clusteredColors.Keys.FirstOrDefault(cluster =>
-            {
-                var testDict = new Dictionary<string, double> { { originalColor, 1.0 } };
-                var result = _colorService.ClusterColors(testDict, threshold: 25.0);
-                return result.Keys.Contains(cluster) || cluster == originalColor;
-            });
-            
-            if (clusterRep != null)
-                colorToCluster[originalColor] = clusterRep;
-        }
-
-        foreach (var clusterColor in clusteredColors.Keys.OrderBy(c => c))
+        foreach (var clusterColor in clusteredData.Select(x => x.Cluster).Distinct().OrderBy(c => c))
         {
             var row = new PivotGridRow
             {
@@ -258,16 +276,10 @@ public partial class AnalysisViewModel : ViewModelBase
                 ColorName = _colorService.GetColorName(clusterColor)
             };
 
-            // Find all materials for colors in this cluster
-            var colorsInThisCluster = colorToCluster
-                .Where(kvp => kvp.Value == clusterColor)
-                .Select(kvp => kvp.Key)
-                .ToList();
-
             foreach (var material in materials)
             {
-                var totalKg = colorMaterialGroups
-                    .Where(x => colorsInThisCluster.Contains(x.Color) && x.Material == material)
+                var totalKg = clusteredData
+                    .Where(x => x.Cluster == clusterColor && x.Material == material)
                     .Sum(x => x.WeightKg);
                 
                 if (totalKg > 0)
@@ -358,6 +370,26 @@ public partial class AnalysisViewModel : ViewModelBase
         }
 
         ColorPieChart = new ObservableCollection<ISeries>(pieSeries);
+    }
+
+    // Simple RGB Euclidean distance to map colors into clusters for the pivot
+    private double CalculateColorDistance(string hex1, string hex2)
+    {
+        try
+        {
+            var c1 = System.Drawing.ColorTranslator.FromHtml("#" + hex1);
+            var c2 = System.Drawing.ColorTranslator.FromHtml("#" + hex2);
+
+            var dr = c1.R - c2.R;
+            var dg = c1.G - c2.G;
+            var db = c1.B - c2.B;
+
+            return Math.Sqrt(dr * dr + dg * dg + db * db);
+        }
+        catch
+        {
+            return double.MaxValue;
+        }
     }
 }
 
