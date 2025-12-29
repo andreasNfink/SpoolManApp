@@ -113,10 +113,6 @@
                      FontSize="12"
                      Foreground="#808080"
                      FontStyle="Italic"/>
-          <TextBlock Text="{Binding ColorPivotData.Count, StringFormat='Rows: {0}'}"
-                     FontSize="12"
-                     Foreground="#FF6B6B"
-                     FontWeight="Bold"/>
           
           <!-- Manual pivot table using an ItemsControl (more reliable than DataGrid for now) -->
           <Grid ColumnDefinitions="70,140,110,85,85,85,85,95,85,95,110"
@@ -124,16 +120,16 @@
             <Border Background="#2D2D30" BorderBrush="#3F3F46" BorderThickness="0,0,0,1" Grid.ColumnSpan="11">
               <Grid ColumnDefinitions="70,140,110,85,85,85,85,95,85,95,110" Height="32" VerticalAlignment="Center">
                 <TextBlock Text="Color" Foreground="#E0E0E0" VerticalAlignment="Center" Margin="10,0,0,0"/>
-                <TextBlock Text="Color Name" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="1"/>
-                <TextBlock Text="Hex" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="2"/>
-                <TextBlock Text="PLA (kg)" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="3"/>
-                <TextBlock Text="ABS (kg)" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="4"/>
-                <TextBlock Text="PETG (kg)" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="5"/>
-                <TextBlock Text="TPU (kg)" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="6"/>
-                <TextBlock Text="Nylon (kg)" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="7"/>
-                <TextBlock Text="ASA (kg)" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="8"/>
-                <TextBlock Text="PC (kg)" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="9"/>
-                <TextBlock Text="Total (kg)" Foreground="#4FC3F7" FontWeight="Bold" VerticalAlignment="Center" Grid.Column="10"/>
+                <TextBlock Text="Color Name" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="1" Margin="6,0,0,0"/>
+                <TextBlock Text="Hex" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="2" Margin="6,0,0,0"/>
+                <TextBlock Text="PLA (kg)" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="3" TextAlignment="Right" Margin="0,0,6,0"/>
+                <TextBlock Text="ABS (kg)" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="4" TextAlignment="Right" Margin="0,0,6,0"/>
+                <TextBlock Text="PETG (kg)" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="5" TextAlignment="Right" Margin="0,0,6,0"/>
+                <TextBlock Text="TPU (kg)" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="6" TextAlignment="Right" Margin="0,0,6,0"/>
+                <TextBlock Text="Nylon (kg)" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="7" TextAlignment="Right" Margin="0,0,6,0"/>
+                <TextBlock Text="ASA (kg)" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="8" TextAlignment="Right" Margin="0,0,6,0"/>
+                <TextBlock Text="PC (kg)" Foreground="#E0E0E0" VerticalAlignment="Center" Grid.Column="9" TextAlignment="Right" Margin="0,0,6,0"/>
+                <TextBlock Text="Total (kg)" Foreground="#4FC3F7" FontWeight="Bold" VerticalAlignment="Center" Grid.Column="10" TextAlignment="Right" Margin="0,0,6,0"/>
               </Grid>
             </Border>
           </Grid>

@@ -1,31 +1,29 @@
 # SpoolManApp - Avalonia .NET 9 Filament Management
 
 ## Project Overview
-SpoolManApp is an Avalonia-based desktop application for managing 3D printer filament spools via the Spoolman API.
+Avalonia 11.x desktop app (targeting .NET 9) for managing filament spools via the Spoolman REST API.
 
 ## Architecture
-- **Pattern**: MVVM with ReactiveUI
+- **Pattern**: MVVM using CommunityToolkit.Mvvm (not ReactiveUI)
 - **API**: Spoolman REST API at http://homeassistant.local:7912/api/v1/
-- **UI Framework**: Avalonia 11.x with .NET 9
-- **Charting**: LiveCharts2 or ScottPlot
-- **Color Clustering**: Custom algorithm using color distance calculations
+- **UI**: Avalonia XAML, dark theme
+- **Charting**: LiveChartsCore.SkiaSharpView (pie charts)
+- **Color Clustering**: Custom CIEDE2000/RGB distance utilities
 
 ## Project Structure
-- `/Models` - Data models matching Spoolman API entities
-- `/Services` - API client and business logic services
-- `/ViewModels` - MVVM ViewModels using ReactiveUI
-- `/Views` - Avalonia XAML views
-- `/Helpers` - Utility classes (color clustering, etc.)
+- `/Models` – Spoolman entities (Vendor, Filament, Spool)
+- `/Services` – API client + color clustering helpers
+- `/ViewModels` – Toolkit MVVM ViewModels (Analysis, MainWindow)
+- `/Views` – Avalonia views and code-behind
+- `/Converters` – Hex-to-Color converter
 
 ## Current Features
-- Analysis page with filament statistics
-- Pie charts showing filament amounts by type
-- Pivot grid with color clustering
-- Color similarity grouping using color distance algorithms
+- Analysis page: total filament, pie by material, pie by color (top 10 clustered), pivot table by color cluster x material (ItemsControl-based)
+- Material normalization (PLA+/PLA Basic → PLA; PETG/ABS/TPU/ASA/PC/Nylon variants grouped)
+- Dark theme throughout
 
 ## Development Guidelines
-- Use async/await for all API calls
-- Follow MVVM pattern strictly
-- Use ReactiveUI for property binding and commands
-- Keep UI responsive with proper async handling
-- Group similar colors using CIEDE2000 or similar color distance algorithms
+- Use async/await for all API calls; keep UI responsive
+- Follow MVVM strictly; use CommunityToolkit attributes and commands
+- Keep API base URL with trailing slash; endpoints without leading slash
+- Use CIEDE2000/RGB distance for clustering; prefer top-N color display for clarity
