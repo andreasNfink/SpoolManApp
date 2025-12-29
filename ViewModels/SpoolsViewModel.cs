@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Net.Http;
@@ -13,7 +14,7 @@ namespace SpoolManApp.ViewModels;
 public partial class SpoolsViewModel : ViewModelBase
 {
     private readonly SpoolmanApiService _apiService = new();
-    private Spool[] _allSpools = Array.Empty<Spool>();
+    private List<Spool> _allSpools = new();
 
     [ObservableProperty]
     private bool _isLoading;
@@ -26,9 +27,6 @@ public partial class SpoolsViewModel : ViewModelBase
 
     [ObservableProperty]
     private ObservableCollection<Filament> _filaments = new();
-
-    [ObservableProperty]
-    private string? _searchText;
 
     [ObservableProperty]
     private Spool? _selectedSpool;
@@ -45,6 +43,15 @@ public partial class SpoolsViewModel : ViewModelBase
     [ObservableProperty]
     private bool _showArchived;
 
+    [ObservableProperty]
+    private string _searchText = string.Empty;
+
+    [ObservableProperty]
+    private string? _selectedMaterialClass;
+
+    [ObservableProperty]
+    private ObservableCollection<string> _materialClasses = new();
+
     public SpoolsViewModel()
     {
         RefreshCommand = new AsyncRelayCommand(RefreshAsync);
@@ -55,17 +62,6 @@ public partial class SpoolsViewModel : ViewModelBase
         DeleteCommand = new RelayCommand(RequestDelete);
         CancelDeleteCommand = new RelayCommand(CancelDelete);
         CancelEditCommand = new RelayCommand(CancelEdit);
-    }
-
-    partial void OnSearchTextChanged(string? value)
-    {
-        ApplyFilter();
-    }
-
-    partial void OnShowArchivedChanged(bool value)
-    {
-        // Keep UX snappy: refresh list when toggling archived
-        _ = RefreshAsync();
     }
 
     public IAsyncRelayCommand RefreshCommand { get; }
@@ -88,6 +84,16 @@ public partial class SpoolsViewModel : ViewModelBase
         StatusMessage = $"Selected spool #{value.Id}";
     }
 
+    partial void OnSearchTextChanged(string value)
+    {
+        ApplyFilters();
+    }
+
+    partial void OnSelectedMaterialClassChanged(string? value)
+    {
+        ApplyFilters();
+    }
+
     public async Task RefreshAsync()
     {
         var selectedId = SelectedSpool?.Id;
@@ -101,10 +107,22 @@ public partial class SpoolsViewModel : ViewModelBase
             Filaments = new ObservableCollection<Filament>(filaments.OrderBy(f => f.Name));
 
             var spools = await _apiService.GetSpoolsAsync(allowArchived: ShowArchived);
-            _allSpools = spools.OrderByDescending(s => s.Id).ToArray();
-            ApplyFilter();
+            _allSpools = spools.OrderByDescending(s => s.Id).ToList();
 
-            StatusMessage = $"Loaded {Spools.Count} spools";
+            // Populate material classes
+            var materials = _allSpools
+                .Where(s => s.Filament != null)
+                .Select(s => NormalizeMaterialType(s.Filament!.Material))
+                .Distinct()
+                .OrderBy(m => m)
+                .ToList();
+            materials.Insert(0, "All Materials");
+            MaterialClasses = new ObservableCollection<string>(materials);
+            SelectedMaterialClass = "All Materials";
+
+            ApplyFilters();
+
+            StatusMessage = $"Loaded {_allSpools.Count} spools";
 
             if (selectedId.HasValue)
                 SelectedSpool = Spools.FirstOrDefault(s => s.Id == selectedId.Value);
@@ -123,30 +141,63 @@ public partial class SpoolsViewModel : ViewModelBase
         }
     }
 
-    private void ApplyFilter()
+    private string NormalizeMaterialType(string? material)
     {
-        var selectedId = SelectedSpool?.Id;
+        if (string.IsNullOrWhiteSpace(material))
+            return "Unknown";
 
-        var query = (SearchText ?? string.Empty).Trim();
+        var normalized = material.Trim().ToUpperInvariant();
+
+        if (normalized.Contains("PLA"))
+            return "PLA";
+
+        if (normalized.Contains("ABS"))
+            return "ABS";
+
+        if (normalized.Contains("PETG"))
+            return "PETG";
+
+        if (normalized.Contains("TPU") || normalized.Contains("FLEX"))
+            return "TPU";
+
+        if (normalized.Contains("NYLON") || normalized.Contains("PA"))
+            return "Nylon";
+
+        if (normalized.Contains("ASA"))
+            return "ASA";
+
+        if (normalized.Contains("POLYCARBONATE") || normalized.StartsWith("PC"))
+            return "PC";
+
+        return material;
+    }
+
+    private void ApplyFilters()
+    {
         var filtered = _allSpools.AsEnumerable();
 
-        if (!string.IsNullOrWhiteSpace(query))
+        // Apply search filter
+        if (!string.IsNullOrWhiteSpace(SearchText))
+        {
+            var searchLower = SearchText.ToLowerInvariant();
+            filtered = filtered.Where(s =>
+                (s.Filament?.Name?.ToLowerInvariant().Contains(searchLower) ?? false) ||
+                (s.Filament?.Vendor?.Name?.ToLowerInvariant().Contains(searchLower) ?? false) ||
+                (s.Location?.ToLowerInvariant().Contains(searchLower) ?? false) ||
+                s.Id.ToString().Contains(searchLower)
+            );
+        }
+
+        // Apply material class filter
+        if (!string.IsNullOrWhiteSpace(SelectedMaterialClass) && SelectedMaterialClass != "All Materials")
         {
             filtered = filtered.Where(s =>
-                s.Id.ToString().Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                (s.Filament != null && !string.IsNullOrWhiteSpace(s.Filament.Name) && s.Filament.Name.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
-                (s.Filament != null && !string.IsNullOrWhiteSpace(s.Filament.Material) && s.Filament.Material.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
-                (!string.IsNullOrWhiteSpace(s.Location) && s.Location.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
-                (!string.IsNullOrWhiteSpace(s.LotNr) && s.LotNr.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
-                (!string.IsNullOrWhiteSpace(s.Comment) && s.Comment.Contains(query, StringComparison.OrdinalIgnoreCase)));
+                s.Filament != null &&
+                NormalizeMaterialType(s.Filament.Material) == SelectedMaterialClass
+            );
         }
 
-        Spools = new ObservableCollection<Spool>(filtered.OrderByDescending(s => s.Id));
-
-        if (selectedId.HasValue)
-        {
-            SelectedSpool = Spools.FirstOrDefault(s => s.Id == selectedId.Value);
-        }
+        Spools = new ObservableCollection<Spool>(filtered);
     }
 
     private void AddNew()

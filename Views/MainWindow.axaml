@@ -6,7 +6,7 @@
         mc:Ignorable="d" d:DesignWidth="1400" d:DesignHeight="900"
         x:Class="SpoolManApp.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Icon="/Assets/avalonia-logo.ico"
+        Icon="/Assets/app-icon.ico"
     Title="{Binding WindowTitle}"
         Width="1400" Height="900">
 
@@ -20,6 +20,12 @@
                 BorderBrush="#3F3F46"
                 BorderThickness="0,0,1,0">
             <StackPanel Margin="14" Spacing="8">
+                <Image Source="/Assets/newicon.png"
+                       Width="180"
+                       Height="180"
+                       Margin="0,10,0,20"
+                       HorizontalAlignment="Center"/>
+                
                 <TextBlock Text="SpoolManApp"
                            FontSize="18"
                            FontWeight="Bold"

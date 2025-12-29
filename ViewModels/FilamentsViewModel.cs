@@ -13,7 +13,6 @@ namespace SpoolManApp.ViewModels;
 public partial class FilamentsViewModel : ViewModelBase
 {
     private readonly SpoolmanApiService _apiService = new();
-    private Filament[] _allFilaments = Array.Empty<Filament>();
 
     [ObservableProperty]
     private bool _isLoading;
@@ -26,9 +25,6 @@ public partial class FilamentsViewModel : ViewModelBase
 
     [ObservableProperty]
     private ObservableCollection<Vendor> _vendors = new();
-
-    [ObservableProperty]
-    private string? _searchText;
 
     [ObservableProperty]
     private Filament? _selectedFilament;
@@ -52,11 +48,6 @@ public partial class FilamentsViewModel : ViewModelBase
         DeleteCommand = new RelayCommand(RequestDelete);
         CancelDeleteCommand = new RelayCommand(CancelDelete);
         CancelEditCommand = new RelayCommand(CancelEdit);
-    }
-
-    partial void OnSearchTextChanged(string? value)
-    {
-        ApplyFilter();
     }
 
     public IAsyncRelayCommand RefreshCommand { get; }
@@ -92,8 +83,7 @@ public partial class FilamentsViewModel : ViewModelBase
             Vendors = new ObservableCollection<Vendor>(vendors.OrderBy(v => v.Name));
 
             var filaments = await _apiService.GetFilamentsAsync();
-            _allFilaments = filaments.OrderBy(f => f.Name).ToArray();
-            ApplyFilter();
+            Filaments = new ObservableCollection<Filament>(filaments.OrderBy(f => f.Name));
 
             StatusMessage = $"Loaded {Filaments.Count} filaments";
 
@@ -111,30 +101,6 @@ public partial class FilamentsViewModel : ViewModelBase
         finally
         {
             IsLoading = false;
-        }
-    }
-
-    private void ApplyFilter()
-    {
-        var selectedId = SelectedFilament?.Id;
-
-        var query = (SearchText ?? string.Empty).Trim();
-        var filtered = _allFilaments.AsEnumerable();
-
-        if (!string.IsNullOrWhiteSpace(query))
-        {
-            filtered = filtered.Where(f =>
-                (!string.IsNullOrWhiteSpace(f.Name) && f.Name.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
-                (!string.IsNullOrWhiteSpace(f.Material) && f.Material.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
-                (f.Vendor != null && !string.IsNullOrWhiteSpace(f.Vendor.Name) && f.Vendor.Name.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
-                (!string.IsNullOrWhiteSpace(f.ColorHex) && f.ColorHex.Contains(query, StringComparison.OrdinalIgnoreCase)));
-        }
-
-        Filaments = new ObservableCollection<Filament>(filtered.OrderBy(f => f.Name));
-
-        if (selectedId.HasValue)
-        {
-            SelectedFilament = Filaments.FirstOrDefault(f => f.Id == selectedId.Value);
         }
     }
 

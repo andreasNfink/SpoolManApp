@@ -7,6 +7,10 @@
 
     <Application.Resources>
         <converters:HexToColorConverter x:Key="HexToColorConverter"/>
+        <converters:SpoolFillLevelToIconConverter x:Key="SpoolFillLevelToIconConverter"/>
+        <converters:RemainingWeightToColorConverter x:Key="RemainingWeightToColorConverter"/>
+        <converters:ManufacturerNameToLogoConverter x:Key="ManufacturerNameToLogoConverter"/>
+        <converters:ColorHexToNameConverter x:Key="ColorHexToNameConverter"/>
     </Application.Resources>
 
     <Application.DataTemplates>

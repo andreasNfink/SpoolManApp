@@ -13,7 +13,6 @@ namespace SpoolManApp.ViewModels;
 public partial class ManufacturersViewModel : ViewModelBase
 {
     private readonly SpoolmanApiService _apiService = new();
-    private Vendor[] _allVendors = Array.Empty<Vendor>();
 
     [ObservableProperty]
     private bool _isLoading;
@@ -23,9 +22,6 @@ public partial class ManufacturersViewModel : ViewModelBase
 
     [ObservableProperty]
     private ObservableCollection<Vendor> _vendors = new();
-
-    [ObservableProperty]
-    private string? _searchText;
 
     [ObservableProperty]
     private Vendor? _selectedVendor;
@@ -49,11 +45,6 @@ public partial class ManufacturersViewModel : ViewModelBase
         DeleteCommand = new RelayCommand(RequestDelete);
         CancelDeleteCommand = new RelayCommand(CancelDelete);
         CancelEditCommand = new RelayCommand(CancelEdit);
-    }
-
-    partial void OnSearchTextChanged(string? value)
-    {
-        ApplyFilter();
     }
 
     public IAsyncRelayCommand RefreshCommand { get; }
@@ -84,8 +75,7 @@ public partial class ManufacturersViewModel : ViewModelBase
         try
         {
             var vendors = await _apiService.GetVendorsAsync();
-            _allVendors = vendors.OrderBy(v => v.Name).ToArray();
-            ApplyFilter();
+            Vendors = new ObservableCollection<Vendor>(vendors.OrderBy(v => v.Name));
 
             StatusMessage = $"Loaded {Vendors.Count} manufacturers";
         }
@@ -100,29 +90,6 @@ public partial class ManufacturersViewModel : ViewModelBase
         finally
         {
             IsLoading = false;
-        }
-    }
-
-    private void ApplyFilter()
-    {
-        var selectedId = SelectedVendor?.Id;
-
-        var query = (SearchText ?? string.Empty).Trim();
-        var filtered = _allVendors.AsEnumerable();
-
-        if (!string.IsNullOrWhiteSpace(query))
-        {
-            filtered = filtered.Where(v =>
-                (!string.IsNullOrWhiteSpace(v.Name) && v.Name.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
-                (!string.IsNullOrWhiteSpace(v.ExternalId) && v.ExternalId.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
-                (!string.IsNullOrWhiteSpace(v.Comment) && v.Comment.Contains(query, StringComparison.OrdinalIgnoreCase)));
-        }
-
-        Vendors = new ObservableCollection<Vendor>(filtered.OrderBy(v => v.Name));
-
-        if (selectedId.HasValue)
-        {
-            SelectedVendor = Vendors.FirstOrDefault(v => v.Id == selectedId.Value);
         }
     }
 

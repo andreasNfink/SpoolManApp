@@ -171,7 +171,7 @@ public class SpoolmanApiService
 
     public async Task<Vendor?> UpdateVendorAsync(int id, VendorUpsertDto vendor)
     {
-        var response = await _httpClient.PutAsJsonAsync($"vendor/{id}", vendor);
+        var response = await _httpClient.PatchAsJsonAsync($"vendor/{id}", vendor);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<Vendor>();
     }
@@ -192,7 +192,7 @@ public class SpoolmanApiService
 
     public async Task<Filament?> UpdateFilamentAsync(int id, FilamentUpsertDto filament)
     {
-        var response = await _httpClient.PutAsJsonAsync($"filament/{id}", filament);
+        var response = await _httpClient.PatchAsJsonAsync($"filament/{id}", filament);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<Filament>();
     }
@@ -213,7 +213,7 @@ public class SpoolmanApiService
 
     public async Task<Spool?> UpdateSpoolAsync(int id, SpoolUpsertDto spool)
     {
-        var response = await _httpClient.PutAsJsonAsync($"spool/{id}", spool);
+        var response = await _httpClient.PatchAsJsonAsync($"spool/{id}", spool);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<Spool>();
     }

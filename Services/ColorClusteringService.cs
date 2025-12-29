@@ -73,28 +73,61 @@ public class ColorClusteringService
         var min = Math.Min(r, Math.Min(g, b));
         var delta = max - min;
         
-        // Grayscale check
+        // Grayscale check - but first check if it's actually a dark green/brown
         if (delta < 30)
         {
+            // Check if there's a green tint in dark colors
+            if (max < 130 && g > r && g > b)
+                return "Green Dark";
+            
             if (max < 50) return "Black";
-            if (max < 130) return "Dark Gray";
+            if (max < 130) return "Gray Dark";
             if (max < 200) return "Gray";
-            if (max < 240) return "Light Gray";
+            if (max < 240) return "Gray Light";
             return "White";
         }
         
         // Color hue determination
         if (r == max)
         {
-            if (g > b) return g > 150 ? "Yellow" : "Orange";
+            if (g > b)
+            {
+                // Check for brown/dark colors
+                if (max < 100) return "Brown";
+                return g > 150 ? "Yellow" : "Orange";
+            }
+            // Red family
+            if (max < 100) return "Red Dark";
             return "Red";
         }
         if (g == max)
         {
-            return b > r ? "Cyan" : "Green";
+            // Cyan has high green AND high blue, green has high green but lower blue
+            if (b > 100 && b > g * 0.6)
+                return "Cyan";
+            
+            // Dark green check
+            if (max < 100)
+                return "Green Dark";
+            
+            return "Green";
         }
-        // b == max
-        return r > g ? "Magenta" : "Blue";
+        // b == max (Blue family)
+        if (r > g)
+        {
+            // Purple/Magenta family
+            if (max < 100) return "Purple Dark";
+            return "Magenta";
+        }
+        else
+        {
+            // Blue family - distinguish light blue from regular/dark blue
+            if (max > 200 && b > 200 && min > 150)
+                return "Blue Light";
+            if (max < 100)
+                return "Blue Dark";
+            return "Blue";
+        }
     }
 
     private string NormalizeHexColor(string hex)
