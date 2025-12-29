@@ -3,18 +3,17 @@ using SpoolManApp.ViewModels;
 
 namespace SpoolManApp.Views;
 
-public partial class AnalysisView : UserControl
+public partial class ManufacturersView : UserControl
 {
-    public AnalysisView()
+    public ManufacturersView()
     {
         InitializeComponent();
-        
-        // Auto-load data when view is loaded
+
         this.Loaded += (sender, args) =>
         {
-            if (DataContext is AnalysisViewModel vm)
+            if (DataContext is ManufacturersViewModel vm)
             {
-                _ = vm.LoadDataAsync();
+                _ = vm.RefreshAsync();
             }
         };
     }

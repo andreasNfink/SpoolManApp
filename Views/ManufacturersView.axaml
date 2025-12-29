@@ -1,0 +1,116 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:SpoolManApp.ViewModels"
+             xmlns:dg="clr-namespace:Avalonia.Controls;assembly=Avalonia.Controls.DataGrid"
+             mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="800"
+             x:Class="SpoolManApp.Views.ManufacturersView"
+             x:DataType="vm:ManufacturersViewModel">
+
+  <Design.DataContext>
+    <vm:ManufacturersViewModel />
+  </Design.DataContext>
+
+  <ScrollViewer Background="#1E1E1E">
+    <StackPanel Margin="20" Spacing="14">
+
+      <TextBlock Text="Manufacturers"
+                 FontSize="28"
+                 FontWeight="Bold"
+                 Foreground="#E0E0E0"/>
+
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <Button Content="Refresh" Command="{Binding RefreshCommand}" IsEnabled="{Binding !IsLoading}"/>
+        <Button Content="Add New" Command="{Binding AddNewCommand}" IsEnabled="{Binding !IsLoading}"/>
+        <Button Content="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding !IsLoading}"/>
+        <Button Content="Delete" Command="{Binding DeleteCommand}" IsEnabled="{Binding !IsLoading}"/>
+        <Button Content="Revert" Command="{Binding CancelEditCommand}" IsEnabled="{Binding !IsLoading}"/>
+
+        <TextBox Width="260"
+                Watermark="Search..."
+                Text="{Binding SearchText, Mode=TwoWay}"/>
+
+        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" Width="100"/>
+        <TextBlock Text="{Binding StatusMessage}" Foreground="#B0B0B0" VerticalAlignment="Center"/>
+      </StackPanel>
+
+      <Grid ColumnDefinitions="*,12,420" RowDefinitions="Auto,Auto">
+
+        <Border Grid.Column="0"
+                Background="#2D2D30"
+                BorderBrush="#3F3F46"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="10">
+          <dg:DataGrid ItemsSource="{Binding Vendors}"
+                      SelectedItem="{Binding SelectedVendor, Mode=TwoWay}"
+                      IsReadOnly="True"
+                      AutoGenerateColumns="False"
+                      GridLinesVisibility="All"
+                      Height="520">
+            <dg:DataGrid.Columns>
+              <dg:DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="60"/>
+              <dg:DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*"/>
+              <dg:DataGridTextColumn Header="Empty Spool (g)" Binding="{Binding EmptySpoolWeight}" Width="140"/>
+              <dg:DataGridTextColumn Header="External" Binding="{Binding ExternalId}" Width="120"/>
+            </dg:DataGrid.Columns>
+          </dg:DataGrid>
+        </Border>
+
+        <Border Grid.Column="2"
+                Background="#2D2D30"
+                BorderBrush="#3F3F46"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="14">
+          <StackPanel Spacing="10">
+            <TextBlock Text="Details"
+                       FontSize="18"
+                       FontWeight="SemiBold"
+                       Foreground="#E0E0E0"/>
+
+            <TextBlock Text="Name" Foreground="#B0B0B0"/>
+            <TextBox Text="{Binding EditVendor.Name, Mode=TwoWay}" Watermark="e.g. Prusament"/>
+
+            <TextBlock Text="Empty Spool Weight (g)" Foreground="#B0B0B0"/>
+            <TextBox Text="{Binding EditVendor.EmptySpoolWeight, Mode=TwoWay}" Watermark="e.g. 250"/>
+
+            <TextBlock Text="External Id" Foreground="#B0B0B0"/>
+            <TextBox Text="{Binding EditVendor.ExternalId, Mode=TwoWay}"/>
+
+            <TextBlock Text="Comment" Foreground="#B0B0B0"/>
+            <TextBox Text="{Binding EditVendor.Comment, Mode=TwoWay}"
+                     AcceptsReturn="True"
+                     Height="120"/>
+
+            <TextBlock Text="New item (not saved yet)"
+                       Foreground="#808080"
+                       FontStyle="Italic"
+                       IsVisible="{Binding IsNew}"/>
+          </StackPanel>
+        </Border>
+
+        <Border Grid.Column="0"
+                Grid.ColumnSpan="3"
+                Grid.Row="1"
+                Margin="0,12,0,0"
+                Background="#2D2D30"
+                BorderBrush="#3F3F46"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="12"
+                IsVisible="{Binding IsDeleteConfirmVisible}">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <TextBlock Text="Really delete the selected manufacturer?" Foreground="#E0E0E0" VerticalAlignment="Center"/>
+            <Button Content="Yes, delete" Command="{Binding ConfirmDeleteCommand}"/>
+            <Button Content="Cancel" Command="{Binding CancelDeleteCommand}"/>
+          </StackPanel>
+        </Border>
+
+      </Grid>
+
+    </StackPanel>
+  </ScrollViewer>
+
+</UserControl>

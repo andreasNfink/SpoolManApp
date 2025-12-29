@@ -1,20 +1,45 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:SpoolManApp.ViewModels"
-        xmlns:views="using:SpoolManApp.Views"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1400" d:DesignHeight="900"
         x:Class="SpoolManApp.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/avalonia-logo.ico"
-        Title="SpoolManApp - Filament Analysis"
+    Title="{Binding WindowTitle}"
         Width="1400" Height="900">
 
     <Design.DataContext>
         <vm:MainWindowViewModel/>
     </Design.DataContext>
 
-    <views:AnalysisView DataContext="{Binding AnalysisViewModel}"/>
+    <Grid ColumnDefinitions="240,*" Background="#1E1E1E">
+        <!-- Navigation -->
+        <Border Background="#2D2D30"
+                BorderBrush="#3F3F46"
+                BorderThickness="0,0,1,0">
+            <StackPanel Margin="14" Spacing="8">
+                <TextBlock Text="SpoolManApp"
+                           FontSize="18"
+                           FontWeight="Bold"
+                           Foreground="#E0E0E0"
+                           Margin="0,0,0,8"/>
+
+                <Button Content="Overview" Command="{Binding NavigateOverviewCommand}"/>
+                <Button Content="Spools" Command="{Binding NavigateSpoolsCommand}"/>
+                <Button Content="Filaments" Command="{Binding NavigateFilamentsCommand}"/>
+                <Button Content="Manufacturers" Command="{Binding NavigateManufacturersCommand}"/>
+
+                <Border Height="1" Background="#3F3F46" Margin="0,10,0,6"/>
+                <TextBlock Text="Tip: Use Refresh on each tab"
+                           FontSize="12"
+                           Foreground="#808080"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Page Host -->
+        <ContentControl Grid.Column="1" Content="{Binding CurrentViewModel}"/>
+    </Grid>
 
 </Window>

@@ -5,48 +5,46 @@
              xmlns:vm="clr-namespace:SpoolManApp.ViewModels"
              xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
              mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="800"
-             x:Class="SpoolManApp.Views.AnalysisView"
-             x:DataType="vm:AnalysisViewModel">
+             x:Class="SpoolManApp.Views.OverviewView"
+             x:DataType="vm:OverviewViewModel">
 
   <Design.DataContext>
-    <vm:AnalysisViewModel />
+    <vm:OverviewViewModel />
   </Design.DataContext>
 
   <ScrollViewer Background="#1E1E1E">
     <StackPanel Margin="20" Spacing="20">
-      
-      <!-- Header -->
+
       <StackPanel Spacing="10">
-        <TextBlock Text="Filament Analysis" 
-                   FontSize="28" 
+        <TextBlock Text="Overview"
+                   FontSize="28"
                    FontWeight="Bold"
                    Foreground="#E0E0E0"/>
         <StackPanel Orientation="Horizontal" Spacing="10">
-          <Button Content="Refresh Data" 
+          <Button Content="Refresh Data"
                   Command="{Binding LoadDataCommand}"
                   IsEnabled="{Binding !IsLoading}"/>
-          <TextBlock Text="{Binding StatusMessage}" 
+          <TextBlock Text="{Binding StatusMessage}"
                      VerticalAlignment="Center"
                      FontStyle="Italic"
                      Foreground="#B0B0B0"/>
-          <ProgressBar IsIndeterminate="True" 
+          <ProgressBar IsIndeterminate="True"
                        IsVisible="{Binding IsLoading}"
                        Width="100"/>
         </StackPanel>
       </StackPanel>
 
-      <!-- Total Statistics -->
-      <Border Background="#2D2D30" 
+      <Border Background="#2D2D30"
               BorderBrush="#3F3F46"
               BorderThickness="1"
-              CornerRadius="8" 
+              CornerRadius="8"
               Padding="15">
         <StackPanel Spacing="5">
-          <TextBlock Text="Total Filament" 
-                     FontSize="16" 
+          <TextBlock Text="Total Filament"
+                     FontSize="16"
                      FontWeight="SemiBold"
                      Foreground="#E0E0E0"/>
-          <TextBlock FontSize="32" 
+          <TextBlock FontSize="32"
                      FontWeight="Bold"
                      Foreground="#4FC3F7">
             <Run Text="{Binding TotalFilamentKg, StringFormat='{}{0:F2}'}"/>
@@ -55,18 +53,16 @@
         </StackPanel>
       </Border>
 
-      <!-- Pie Charts Side by Side -->
       <Grid ColumnDefinitions="*,10,*">
-        <!-- Filament by Type Pie Chart -->
         <Border Grid.Column="0"
-                Background="#2D2D30" 
-                BorderBrush="#3F3F46" 
+                Background="#2D2D30"
+                BorderBrush="#3F3F46"
                 BorderThickness="1"
-                CornerRadius="8" 
+                CornerRadius="8"
                 Padding="20">
           <StackPanel Spacing="15">
-            <TextBlock Text="Filament Amount by Type" 
-                       FontSize="20" 
+            <TextBlock Text="Filament Amount by Type"
+                       FontSize="20"
                        FontWeight="SemiBold"
                        Foreground="#E0E0E0"/>
             <lvc:PieChart Series="{Binding FilamentTypePieChart}"
@@ -75,16 +71,15 @@
           </StackPanel>
         </Border>
 
-        <!-- Filament by Color Pie Chart -->
         <Border Grid.Column="2"
-                Background="#2D2D30" 
-                BorderBrush="#3F3F46" 
+                Background="#2D2D30"
+                BorderBrush="#3F3F46"
                 BorderThickness="1"
-                CornerRadius="8" 
+                CornerRadius="8"
                 Padding="20">
           <StackPanel Spacing="15">
-            <TextBlock Text="Filament Amount by Color" 
-                       FontSize="20" 
+            <TextBlock Text="Filament Amount by Color"
+                       FontSize="20"
                        FontWeight="SemiBold"
                        Foreground="#E0E0E0"/>
             <TextBlock Text="Top 10 colors (clustered by similarity)"
@@ -98,23 +93,21 @@
         </Border>
       </Grid>
 
-      <!-- Color Cluster Pivot Grid -->
-      <Border Background="#2D2D30" 
-              BorderBrush="#3F3F46" 
+      <Border Background="#2D2D30"
+              BorderBrush="#3F3F46"
               BorderThickness="1"
-              CornerRadius="8" 
+              CornerRadius="8"
               Padding="20">
         <StackPanel Spacing="15">
-          <TextBlock Text="Filament by Color Cluster" 
-                     FontSize="20" 
+          <TextBlock Text="Filament by Color Cluster"
+                     FontSize="20"
                      FontWeight="SemiBold"
                      Foreground="#E0E0E0"/>
           <TextBlock Text="Colors are grouped by similarity using CIEDE2000 color distance"
                      FontSize="12"
                      Foreground="#808080"
                      FontStyle="Italic"/>
-          
-          <!-- Manual pivot table using an ItemsControl (more reliable than DataGrid for now) -->
+
           <Grid ColumnDefinitions="70,140,110,85,85,85,85,95,85,95,110"
                 Margin="0,0,0,6">
             <Border Background="#2D2D30" BorderBrush="#3F3F46" BorderThickness="0,0,0,1" Grid.ColumnSpan="11">

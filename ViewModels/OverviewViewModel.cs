@@ -16,34 +16,34 @@ using SpoolManApp.Services;
 
 namespace SpoolManApp.ViewModels;
 
-public partial class AnalysisViewModel : ViewModelBase
+public partial class OverviewViewModel : ViewModelBase
 {
     private readonly SpoolmanApiService _apiService;
     private readonly ColorClusteringService _colorService;
 
     [ObservableProperty]
     private bool _isLoading;
-    
+
     [ObservableProperty]
     private string _statusMessage = string.Empty;
-    
+
     [ObservableProperty]
     private ObservableCollection<ISeries> _filamentTypePieChart = new();
-    
+
     [ObservableProperty]
     private ObservableCollection<ISeries> _colorPieChart = new();
-    
+
     [ObservableProperty]
     private ObservableCollection<PivotGridRow> _colorPivotData = new();
-    
+
     [ObservableProperty]
     private double _totalFilamentKg;
 
-    public AnalysisViewModel()
+    public OverviewViewModel()
     {
         _apiService = new SpoolmanApiService();
         _colorService = new ColorClusteringService();
-        
+
         LoadDataCommand = new AsyncRelayCommand(LoadDataAsync);
     }
 
@@ -56,45 +56,37 @@ public partial class AnalysisViewModel : ViewModelBase
 
         var normalized = material.Trim().ToUpperInvariant();
 
-        // Normalize PLA variants
         if (normalized.Contains("PLA"))
             return "PLA";
 
-        // Normalize ABS variants
         if (normalized.Contains("ABS"))
             return "ABS";
 
-        // Normalize PETG variants
         if (normalized.Contains("PETG"))
             return "PETG";
 
-        // Normalize TPU variants
         if (normalized.Contains("TPU") || normalized.Contains("FLEX"))
             return "TPU";
 
-        // Normalize Nylon variants
         if (normalized.Contains("NYLON") || normalized.Contains("PA"))
             return "Nylon";
 
-        // Normalize ASA variants
         if (normalized.Contains("ASA"))
             return "ASA";
 
-        // Normalize PC variants
         if (normalized.Contains("POLYCARBONATE") || normalized.StartsWith("PC"))
             return "PC";
 
-        // Return as-is if no normalization needed
         return material;
     }
 
     public async Task LoadDataAsync()
     {
         IsLoading = true;
-        StatusMessage = "Connecting to Spoolman API...";        Console.WriteLine("LoadDataAsync started");
+        StatusMessage = "Connecting to Spoolman API...";
+
         try
         {
-            // Check API health
             StatusMessage = "Checking API connection...";
             var isHealthy = await _apiService.CheckHealthAsync();
             if (!isHealthy)
@@ -104,10 +96,9 @@ public partial class AnalysisViewModel : ViewModelBase
             }
 
             StatusMessage = "Loading spools from Spoolman API...";
-            
-            // Get all spools
+
             var spools = await _apiService.GetSpoolsAsync(allowArchived: false);
-            if (spools == null || spools.Count == 0)
+            if (spools.Count == 0)
             {
                 StatusMessage = "Connected successfully but no spools found in the database";
                 return;
@@ -115,14 +106,11 @@ public partial class AnalysisViewModel : ViewModelBase
 
             StatusMessage = $"Processing {spools.Count} spools...";
 
-            // Calculate statistics
             CalculateFilamentTypeStatistics(spools);
             CalculateColorStatistics(spools);
-            Console.WriteLine("About to call CalculateColorPivotData");
             CalculateColorPivotData(spools);
-            Console.WriteLine($"After CalculateColorPivotData, ColorPivotData.Count = {ColorPivotData?.Count ?? -1}");
 
-            StatusMessage = $"✓ Analysis complete - {spools.Count} spools, {TotalFilamentKg:F2} kg total";
+            StatusMessage = $"✓ Overview complete - {spools.Count} spools, {TotalFilamentKg:F2} kg total";
         }
         catch (HttpRequestException ex)
         {
@@ -144,21 +132,19 @@ public partial class AnalysisViewModel : ViewModelBase
 
     private void CalculateFilamentTypeStatistics(List<Spool> spools)
     {
-        // Group by filament type/material and calculate total weight
         var materialGroups = spools
             .Where(s => s.Filament != null && s.RemainingWeight.HasValue)
             .GroupBy(s => NormalizeMaterialType(s.Filament!.Material))
             .Select(g => new
             {
                 Material = g.Key,
-                TotalKg = g.Sum(s => s.RemainingWeight!.Value) / 1000.0 // Convert g to kg
+                TotalKg = g.Sum(s => s.RemainingWeight!.Value) / 1000.0
             })
             .OrderByDescending(x => x.TotalKg)
             .ToList();
 
         TotalFilamentKg = materialGroups.Sum(m => m.TotalKg);
 
-        // Create pie chart series
         var pieSeries = new List<ISeries>();
         var colorIndex = 0;
         var colors = new[]
@@ -193,10 +179,9 @@ public partial class AnalysisViewModel : ViewModelBase
 
     private void CalculateColorPivotData(List<Spool> spools)
     {
-        // Get spools with color information
         var coloredSpools = spools
-            .Where(s => s.Filament != null && 
-                       !string.IsNullOrEmpty(s.Filament.ColorHex) && 
+            .Where(s => s.Filament != null &&
+                       !string.IsNullOrEmpty(s.Filament.ColorHex) &&
                        s.RemainingWeight.HasValue)
             .ToList();
 
@@ -206,20 +191,20 @@ public partial class AnalysisViewModel : ViewModelBase
             return;
         }
 
-        // Group by color and material, calculate weights
         var colorMaterialGroups = coloredSpools
-            .GroupBy(s => new { 
-                Color = s.Filament!.ColorHex!, 
+            .GroupBy(s => new
+            {
+                Color = s.Filament!.ColorHex!,
                 Material = NormalizeMaterialType(s.Filament.Material)
             })
-            .Select(g => new {
+            .Select(g => new
+            {
                 g.Key.Color,
                 g.Key.Material,
                 WeightKg = g.Sum(s => s.RemainingWeight!.Value) / 1000.0
             })
             .ToList();
 
-        // Cluster colors and map every original color to the nearest cluster key
         var colorWeights = colorMaterialGroups
             .GroupBy(x => x.Color)
             .ToDictionary(g => g.Key, g => g.Sum(x => x.WeightKg));
@@ -230,7 +215,6 @@ public partial class AnalysisViewModel : ViewModelBase
         var colorToCluster = new Dictionary<string, string>();
         foreach (var originalColor in colorWeights.Keys)
         {
-            // Find nearest cluster representative by RGB distance
             var nearest = clusterKeys
                 .Select(k => new { Key = k, Distance = CalculateColorDistance(k, originalColor) })
                 .OrderBy(x => x.Distance)
@@ -259,7 +243,6 @@ public partial class AnalysisViewModel : ViewModelBase
             })
             .ToList();
 
-        // Create pivot grid data
         var materials = coloredSpools
             .Select(s => NormalizeMaterialType(s.Filament!.Material))
             .Distinct()
@@ -281,7 +264,7 @@ public partial class AnalysisViewModel : ViewModelBase
                 var totalKg = clusteredData
                     .Where(x => x.Cluster == clusterColor && x.Material == material)
                     .Sum(x => x.WeightKg);
-                
+
                 if (totalKg > 0)
                 {
                     switch (material)
@@ -299,27 +282,20 @@ public partial class AnalysisViewModel : ViewModelBase
             }
 
             row.TotalKg = row.PLA + row.ABS + row.PETG + row.TPU + row.Nylon + row.ASA + row.PC + row.Other;
-            
+
             if (row.TotalKg > 0)
                 pivotRows.Add(row);
         }
 
         ColorPivotData = new ObservableCollection<PivotGridRow>(
             pivotRows.OrderByDescending(r => r.TotalKg));
-        
-        Console.WriteLine($"ColorPivotData created with {ColorPivotData.Count} rows");
-        foreach (var row in ColorPivotData.Take(3))
-        {
-            Console.WriteLine($"  Row: {row.ColorName} ({row.ColorHex}) - Total: {row.TotalKg:F2} kg, PLA: {row.PLA:F2}, ABS: {row.ABS:F2}");
-        }
     }
 
     private void CalculateColorStatistics(List<Spool> spools)
     {
-        // Get spools with color information
         var coloredSpools = spools
-            .Where(s => s.Filament != null && 
-                       !string.IsNullOrEmpty(s.Filament.ColorHex) && 
+            .Where(s => s.Filament != null &&
+                       !string.IsNullOrEmpty(s.Filament.ColorHex) &&
                        s.RemainingWeight.HasValue)
             .ToList();
 
@@ -329,25 +305,21 @@ public partial class AnalysisViewModel : ViewModelBase
             return;
         }
 
-        // Group by color and calculate total weight
         var colorWeights = coloredSpools
             .GroupBy(s => s.Filament!.ColorHex!)
             .ToDictionary(g => g.Key, g => g.Sum(s => s.RemainingWeight!.Value) / 1000.0);
 
-        // Cluster similar colors
         var clusteredColors = _colorService.ClusterColors(colorWeights, threshold: 40.0);
 
-        // Create pie chart series
         var pieSeries = new List<ISeries>();
 
         foreach (var colorGroup in clusteredColors.OrderByDescending(c => c.Value).Take(10))
         {
             var hexColor = colorGroup.Key;
             var totalKg = colorGroup.Value;
-            
+
             try
             {
-                // Parse hex color
                 var r = Convert.ToByte(hexColor.Substring(0, 2), 16);
                 var g = Convert.ToByte(hexColor.Substring(2, 2), 16);
                 var b = Convert.ToByte(hexColor.Substring(4, 2), 16);
@@ -359,7 +331,7 @@ public partial class AnalysisViewModel : ViewModelBase
                     DataLabelsPaint = new SolidColorPaint(SKColors.White),
                     DataLabelsSize = 12,
                     DataLabelsPosition = LiveChartsCore.Measure.PolarLabelsPosition.Middle,
-                    DataLabelsFormatter = point => $"{totalKg:F1} kg",
+                    DataLabelsFormatter = _ => $"{totalKg:F1} kg",
                     Fill = new SolidColorPaint(new SKColor(r, g, b))
                 });
             }
@@ -372,7 +344,6 @@ public partial class AnalysisViewModel : ViewModelBase
         ColorPieChart = new ObservableCollection<ISeries>(pieSeries);
     }
 
-    // Simple RGB Euclidean distance to map colors into clusters for the pivot
     private double CalculateColorDistance(string hex1, string hex2)
     {
         try

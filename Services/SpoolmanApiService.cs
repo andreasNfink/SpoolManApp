@@ -160,4 +160,67 @@ public class SpoolmanApiService
             return new List<string>();
         }
     }
+
+    // --- CRUD: Vendors ---
+    public async Task<Vendor?> CreateVendorAsync(VendorUpsertDto vendor)
+    {
+        var response = await _httpClient.PostAsJsonAsync("vendor", vendor);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<Vendor>();
+    }
+
+    public async Task<Vendor?> UpdateVendorAsync(int id, VendorUpsertDto vendor)
+    {
+        var response = await _httpClient.PutAsJsonAsync($"vendor/{id}", vendor);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<Vendor>();
+    }
+
+    public async Task DeleteVendorAsync(int id)
+    {
+        var response = await _httpClient.DeleteAsync($"vendor/{id}");
+        response.EnsureSuccessStatusCode();
+    }
+
+    // --- CRUD: Filaments ---
+    public async Task<Filament?> CreateFilamentAsync(FilamentUpsertDto filament)
+    {
+        var response = await _httpClient.PostAsJsonAsync("filament", filament);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<Filament>();
+    }
+
+    public async Task<Filament?> UpdateFilamentAsync(int id, FilamentUpsertDto filament)
+    {
+        var response = await _httpClient.PutAsJsonAsync($"filament/{id}", filament);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<Filament>();
+    }
+
+    public async Task DeleteFilamentAsync(int id)
+    {
+        var response = await _httpClient.DeleteAsync($"filament/{id}");
+        response.EnsureSuccessStatusCode();
+    }
+
+    // --- CRUD: Spools ---
+    public async Task<Spool?> CreateSpoolAsync(SpoolUpsertDto spool)
+    {
+        var response = await _httpClient.PostAsJsonAsync("spool", spool);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<Spool>();
+    }
+
+    public async Task<Spool?> UpdateSpoolAsync(int id, SpoolUpsertDto spool)
+    {
+        var response = await _httpClient.PutAsJsonAsync($"spool/{id}", spool);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<Spool>();
+    }
+
+    public async Task DeleteSpoolAsync(int id)
+    {
+        var response = await _httpClient.DeleteAsync($"spool/{id}");
+        response.EnsureSuccessStatusCode();
+    }
 }
