@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Net.Http;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -14,7 +15,9 @@ namespace SpoolManApp.ViewModels;
 public partial class SpoolsViewModel : ViewModelBase
 {
     private readonly SpoolmanApiService _apiService = new();
+    private readonly DymoScaleService _scaleService = new();
     private List<Spool> _allSpools = new();
+    private CancellationTokenSource? _scalePollingCts;
 
     [ObservableProperty]
     private bool _isLoading;
@@ -52,6 +55,55 @@ public partial class SpoolsViewModel : ViewModelBase
     [ObservableProperty]
     private ObservableCollection<string> _materialClasses = new();
 
+    [ObservableProperty]
+    private bool _isMeasurePopupOpen;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CalculatedRemainingWeight), nameof(IsRemainingWeightNegative), nameof(MeasureFillPercentage))]
+    private string _measureEmptyWeight = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CalculatedRemainingWeight), nameof(IsRemainingWeightNegative), nameof(MeasureFillPercentage))]
+    private string _measuredWeight = string.Empty;
+
+    [ObservableProperty]
+    private bool _isScaleConnected;
+
+    [ObservableProperty]
+    private string _scaleStatusMessage = string.Empty;
+
+    public double? CalculatedRemainingWeight
+    {
+        get
+        {
+            var measured = NumberParsing.ParseNullableDouble(MeasuredWeight);
+            var empty = NumberParsing.ParseNullableDouble(MeasureEmptyWeight);
+            
+            if (measured.HasValue && empty.HasValue)
+                return measured.Value - empty.Value;
+            
+            return null;
+        }
+    }
+
+    public bool IsRemainingWeightNegative => CalculatedRemainingWeight.HasValue && CalculatedRemainingWeight.Value < 0;
+
+    public double MeasureFillPercentage
+    {
+        get
+        {
+            var remaining = CalculatedRemainingWeight;
+            var initial = NumberParsing.ParseNullableDouble(EditSpool.InitialWeight);
+
+            if (remaining.HasValue && initial.HasValue && initial.Value > 0)
+            {
+                return Math.Max(0, Math.Min(1, remaining.Value / initial.Value));
+            }
+
+            return 0.5;
+        }
+    }
+
     public SpoolsViewModel()
     {
         RefreshCommand = new AsyncRelayCommand(RefreshAsync);
@@ -62,6 +114,9 @@ public partial class SpoolsViewModel : ViewModelBase
         DeleteCommand = new RelayCommand(RequestDelete);
         CancelDeleteCommand = new RelayCommand(CancelDelete);
         CancelEditCommand = new RelayCommand(CancelEdit);
+        MeasureCommand = new RelayCommand(OpenMeasurePopup);
+        MeasureOkCommand = new AsyncRelayCommand(ConfirmMeasureAsync, () => !IsRemainingWeightNegative);
+        MeasureCancelCommand = new RelayCommand(CancelMeasure);
     }
 
     public IAsyncRelayCommand RefreshCommand { get; }
@@ -71,6 +126,9 @@ public partial class SpoolsViewModel : ViewModelBase
     public IAsyncRelayCommand ConfirmDeleteCommand { get; }
     public IRelayCommand CancelDeleteCommand { get; }
     public IRelayCommand CancelEditCommand { get; }
+    public IRelayCommand MeasureCommand { get; }
+    public IAsyncRelayCommand MeasureOkCommand { get; }
+    public IRelayCommand MeasureCancelCommand { get; }
 
     partial void OnSelectedSpoolChanged(Spool? value)
     {
@@ -327,11 +385,133 @@ public partial class SpoolsViewModel : ViewModelBase
         EditSpool = SpoolEditModel.FromSpool(SelectedSpool, Filaments);
         StatusMessage = "Reverted changes";
     }
+
+    private void OpenMeasurePopup()
+    {
+        if (EditSpool.SelectedFilament is null)
+        {
+            StatusMessage = "Select a filament first";
+            return;
+        }
+
+        MeasureEmptyWeight = EditSpool.SpoolWeight ?? string.Empty;
+        MeasuredWeight = string.Empty;
+        IsMeasurePopupOpen = true;
+        StartScalePolling();
+    }
+
+    private void ConfirmMeasure()
+    {
+        if (IsRemainingWeightNegative)
+            return;
+
+        var remaining = CalculatedRemainingWeight;
+        if (remaining.HasValue)
+        {
+            EditSpool.RemainingWeight = NumberParsing.FormatNullableDouble(remaining.Value);
+            StatusMessage = $"Updated remaining weight to {remaining.Value:F1}g";
+        }
+
+        IsMeasurePopupOpen = false;
+    }
+
+    private async Task ConfirmMeasureAsync()
+    {
+        if (IsRemainingWeightNegative)
+            return;
+
+        var remaining = CalculatedRemainingWeight;
+        if (remaining.HasValue)
+        {
+            EditSpool.RemainingWeight = NumberParsing.FormatNullableDouble(remaining.Value);
+        }
+
+        StopScalePolling();
+        IsMeasurePopupOpen = false;
+
+        // Save immediately after measurement
+        await SaveAsync();
+    }
+
+    private void CancelMeasure()
+    {
+        StopScalePolling();
+        IsMeasurePopupOpen = false;
+        StatusMessage = string.Empty;
+        ScaleStatusMessage = string.Empty;
+    }
+
+    private void StartScalePolling()
+    {
+        StopScalePolling();
+        _scalePollingCts = new CancellationTokenSource();
+        _ = PollScaleAsync(_scalePollingCts.Token);
+    }
+
+    private void StopScalePolling()
+    {
+        _scalePollingCts?.Cancel();
+        _scalePollingCts?.Dispose();
+        _scalePollingCts = null;
+        IsScaleConnected = false;
+    }
+
+    private async Task PollScaleAsync(CancellationToken cancellationToken)
+    {
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            try
+            {
+                var weight = await _scaleService.ReadWeightAsync(cancellationToken);
+
+                if (weight.HasValue)
+                {
+                    IsScaleConnected = true;
+                    MeasuredWeight = NumberParsing.FormatNullableDouble(weight.Value);
+                    ScaleStatusMessage = $"Scale: {weight.Value:F0}g";
+                }
+                else
+                {
+                    IsScaleConnected = false;
+                    ScaleStatusMessage = "Scale not connected";
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch
+            {
+                IsScaleConnected = false;
+                ScaleStatusMessage = "Scale not connected";
+            }
+
+            try
+            {
+                await Task.Delay(250, cancellationToken); // Poll every 250ms
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+        }
+    }
+
+    partial void OnMeasuredWeightChanged(string value)
+    {
+        MeasureOkCommand.NotifyCanExecuteChanged();
+    }
+
+    partial void OnMeasureEmptyWeightChanged(string value)
+    {
+        MeasureOkCommand.NotifyCanExecuteChanged();
+    }
 }
 
 public partial class SpoolEditModel : ObservableObject
 {
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FillPercentage))]
     private int? _id;
 
     [ObservableProperty]
@@ -341,9 +521,11 @@ public partial class SpoolEditModel : ObservableObject
     private string? _price;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FillPercentage))]
     private string? _remainingWeight;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FillPercentage))]
     private string? _initialWeight;
 
     [ObservableProperty]
@@ -366,6 +548,22 @@ public partial class SpoolEditModel : ObservableObject
 
     [ObservableProperty]
     private bool _archived;
+
+    public double FillPercentage
+    {
+        get
+        {
+            var remaining = NumberParsing.ParseNullableDouble(RemainingWeight);
+            var initial = NumberParsing.ParseNullableDouble(InitialWeight);
+
+            if (remaining.HasValue && initial.HasValue && initial.Value > 0)
+            {
+                return Math.Max(0, Math.Min(1, remaining.Value / initial.Value));
+            }
+
+            return 0.5; // Default to 50% if values are missing
+        }
+    }
 
     public static SpoolEditModel FromSpool(Spool spool, ObservableCollection<Filament> filaments)
     {

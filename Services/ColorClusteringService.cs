@@ -9,128 +9,83 @@ namespace SpoolManApp.Services;
 /// </summary>
 public class ColorClusteringService
 {
-    private const double DefaultSimilarityThreshold = 20.0; // CIEDE2000 distance threshold
-
-    /// <summary>
-    /// Cluster colors by similarity
-    /// </summary>
-    /// <param name="colors">Dictionary of hex color codes to their weights/amounts</param>
-    /// <param name="threshold">Similarity threshold (0-100, lower = more similar required)</param>
-    /// <returns>Dictionary of cluster representatives to total amounts</returns>
-    public Dictionary<string, double> ClusterColors(Dictionary<string, double> colors, double threshold = DefaultSimilarityThreshold)
+    // Fixed color clusters
+    private static readonly Dictionary<string, string> FixedClusters = new()
     {
-        if (colors == null || colors.Count == 0)
-            return new Dictionary<string, double>();
+        { "000000", "Black" },
+        { "40A0FF", "Light Blue" },      // Brighter blue to differentiate from grey
+        { "0000FF", "Blue" },
+        { "FF0000", "Red" },
+        { "FFFF00", "Yellow" },
+        { "FFA500", "Orange" },
+        { "A0FFA0", "Light Green" },     // Brighter green to differentiate from white
+        { "006400", "Dark Green" },
+        { "F0F0F0", "White" },           // Off-white to catch bone/natural colors
+        { "A0A0A0", "Grey" }             // Lighter grey to catch silver/transparent
+    };
 
-        var clusters = new List<ColorCluster>();
+    private static readonly Dictionary<string, (double L, double A, double B)> ClusterLab = new();
 
-        foreach (var color in colors.OrderByDescending(c => c.Value))
+    static ColorClusteringService()
+    {
+        // Pre-calculate LAB values for all cluster colors
+        foreach (var cluster in FixedClusters.Keys)
         {
-            var hexColor = NormalizeHexColor(color.Key);
-            if (string.IsNullOrEmpty(hexColor))
-                continue;
-
-            var lab = HexToLab(hexColor);
-            var matchedCluster = clusters.FirstOrDefault(c => CalculateCIEDE2000(c.RepresentativeLab, lab) <= threshold);
-
-            if (matchedCluster != null)
-            {
-                matchedCluster.TotalAmount += color.Value;
-                matchedCluster.Colors.Add(hexColor);
-            }
-            else
-            {
-                clusters.Add(new ColorCluster
-                {
-                    Representative = hexColor,
-                    RepresentativeLab = lab,
-                    TotalAmount = color.Value,
-                    Colors = new List<string> { hexColor }
-                });
-            }
+            ClusterLab[cluster] = HexToLab(cluster);
         }
-
-        return clusters.ToDictionary(c => c.Representative, c => c.TotalAmount);
     }
 
     /// <summary>
-    /// Get a human-readable color name for a hex color
+    /// Get the cluster name for a hex color
     /// </summary>
     public string GetColorName(string hexColor)
     {
-        hexColor = NormalizeHexColor(hexColor);
-        if (string.IsNullOrEmpty(hexColor))
+        var normalized = NormalizeHexColor(hexColor);
+        if (string.IsNullOrEmpty(normalized))
             return "Unknown";
 
-        var rgb = HexToRgb(hexColor);
+        var lab = HexToLab(normalized);
         
-        // Simple color naming based on RGB values
-        var r = rgb.R;
-        var g = rgb.G;
-        var b = rgb.B;
-        
-        var max = Math.Max(r, Math.Max(g, b));
-        var min = Math.Min(r, Math.Min(g, b));
-        var delta = max - min;
-        
-        // Grayscale check - but first check if it's actually a dark green/brown
-        if (delta < 30)
-        {
-            // Check if there's a green tint in dark colors
-            if (max < 130 && g > r && g > b)
-                return "Green Dark";
-            
-            if (max < 50) return "Black";
-            if (max < 130) return "Gray Dark";
-            if (max < 200) return "Gray";
-            if (max < 240) return "Gray Light";
-            return "White";
-        }
-        
-        // Color hue determination
-        if (r == max)
-        {
-            if (g > b)
-            {
-                // Check for brown/dark colors
-                if (max < 100) return "Brown";
-                return g > 150 ? "Yellow" : "Orange";
-            }
-            // Red family
-            if (max < 100) return "Red Dark";
-            return "Red";
-        }
-        if (g == max)
-        {
-            // Cyan has high green AND high blue, green has high green but lower blue
-            if (b > 100 && b > g * 0.6)
-                return "Cyan";
-            
-            // Dark green check
-            if (max < 100)
-                return "Green Dark";
-            
-            return "Green";
-        }
-        // b == max (Blue family)
-        if (r > g)
-        {
-            // Purple/Magenta family
-            if (max < 100) return "Purple Dark";
-            return "Magenta";
-        }
-        else
-        {
-            // Blue family - distinguish light blue from regular/dark blue
-            if (max > 200 && b > 200 && min > 150)
-                return "Blue Light";
-            if (max < 100)
-                return "Blue Dark";
-            return "Blue";
-        }
+        // Find nearest cluster
+        var nearest = ClusterLab
+            .Select(c => new { Hex = c.Key, Distance = CalculateCIEDE2000(c.Value, lab) })
+            .OrderBy(x => x.Distance)
+            .First();
+
+        return FixedClusters[nearest.Hex];
     }
 
-    private string NormalizeHexColor(string hex)
+    /// <summary>
+    /// Cluster colors by fixed clusters
+    /// </summary>
+    /// <param name="colors">Dictionary of hex color codes to their weights/amounts</param>
+    /// <returns>Dictionary of cluster names to total amounts</returns>
+    public Dictionary<string, double> ClusterColorsByName(Dictionary<string, double> colors)
+    {
+        var clusterTotals = new Dictionary<string, double>();
+
+        foreach (var color in colors)
+        {
+            var clusterName = GetColorName(color.Key);
+            if (!clusterTotals.ContainsKey(clusterName))
+            {
+                clusterTotals[clusterName] = 0;
+            }
+            clusterTotals[clusterName] += color.Value;
+        }
+
+        return clusterTotals;
+    }
+
+    /// <summary>
+    /// Get the representative hex color for a cluster name
+    /// </summary>
+    public string GetClusterHex(string clusterName)
+    {
+        return FixedClusters.FirstOrDefault(x => x.Value == clusterName).Key ?? "808080";
+    }
+
+    private static string NormalizeHexColor(string hex)
     {
         if (string.IsNullOrWhiteSpace(hex))
             return string.Empty;
@@ -150,7 +105,7 @@ public class ColorClusteringService
         return hex.ToUpper();
     }
 
-    private (double R, double G, double B) HexToRgb(string hex)
+    private static (double R, double G, double B) HexToRgb(string hex)
     {
         hex = NormalizeHexColor(hex);
         var r = Convert.ToInt32(hex.Substring(0, 2), 16);
@@ -159,13 +114,13 @@ public class ColorClusteringService
         return (r, g, b);
     }
 
-    private (double L, double A, double B) HexToLab(string hex)
+    private static (double L, double A, double B) HexToLab(string hex)
     {
         var rgb = HexToRgb(hex);
         return RgbToLab(rgb.R, rgb.G, rgb.B);
     }
 
-    private (double L, double A, double B) RgbToLab(double r, double g, double b)
+    private static (double L, double A, double B) RgbToLab(double r, double g, double b)
     {
         // Convert RGB to XYZ
         r = r / 255.0;
@@ -200,14 +155,11 @@ public class ColorClusteringService
         return (L, A, B);
     }
 
-    private double CalculateCIEDE2000(
+    private static double CalculateCIEDE2000(
         (double L, double A, double B) lab1,
         (double L, double A, double B) lab2)
     {
         // Simplified CIEDE2000 calculation
-        // For a full implementation, use the complete CIEDE2000 formula
-        // This is a close approximation for performance
-
         var deltaL = lab2.L - lab1.L;
         var deltaA = lab2.A - lab1.A;
         var deltaB = lab2.B - lab1.B;
@@ -231,13 +183,5 @@ public class ColorClusteringService
         );
 
         return deltaE;
-    }
-
-    private class ColorCluster
-    {
-        public string Representative { get; set; } = string.Empty;
-        public (double L, double A, double B) RepresentativeLab { get; set; }
-        public double TotalAmount { get; set; }
-        public List<string> Colors { get; set; } = new();
     }
 }

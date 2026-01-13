@@ -10,21 +10,23 @@ namespace SpoolManApp.Services;
 public class SpoolmanApiService
 {
     private readonly HttpClient _httpClient;
-    private const string BaseUrl = "http://homeassistant.local:7912/api/v1/";
+    private readonly string _baseUrl;
 
     public SpoolmanApiService()
     {
+        _baseUrl = ConfigurationService.Instance.GetSpoolmanApiBaseUrl();
         _httpClient = new HttpClient
         {
-            BaseAddress = new Uri(BaseUrl),
+            BaseAddress = new Uri(_baseUrl),
             Timeout = TimeSpan.FromSeconds(30)
         };
     }
 
     public SpoolmanApiService(HttpClient httpClient)
     {
+        _baseUrl = ConfigurationService.Instance.GetSpoolmanApiBaseUrl();
         _httpClient = httpClient;
-        _httpClient.BaseAddress = new Uri(BaseUrl);
+        _httpClient.BaseAddress = new Uri(_baseUrl);
         _httpClient.Timeout = TimeSpan.FromSeconds(30);
     }
 

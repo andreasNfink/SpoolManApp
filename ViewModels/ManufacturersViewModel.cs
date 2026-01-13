@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Net.Http;
@@ -21,10 +22,10 @@ public partial class ManufacturersViewModel : ViewModelBase
     private string _statusMessage = string.Empty;
 
     [ObservableProperty]
-    private ObservableCollection<Vendor> _vendors = new();
+    private ObservableCollection<VendorWithStock> _vendors = new();
 
     [ObservableProperty]
-    private Vendor? _selectedVendor;
+    private VendorWithStock? _selectedVendor;
 
     [ObservableProperty]
     private VendorEditModel _editVendor = new();
@@ -55,16 +56,16 @@ public partial class ManufacturersViewModel : ViewModelBase
     public IRelayCommand CancelDeleteCommand { get; }
     public IRelayCommand CancelEditCommand { get; }
 
-    partial void OnSelectedVendorChanged(Vendor? value)
+    partial void OnSelectedVendorChanged(VendorWithStock? value)
     {
         IsDeleteConfirmVisible = false;
 
-        if (value is null)
+        if (value?.Vendor is null)
             return;
 
         IsNew = false;
-        EditVendor = VendorEditModel.FromVendor(value);
-        StatusMessage = $"Selected manufacturer #{value.Id}";
+        EditVendor = VendorEditModel.FromVendor(value.Vendor);
+        StatusMessage = $"Selected manufacturer #{value.Vendor.Id}";
     }
 
     public async Task RefreshAsync()
@@ -75,7 +76,23 @@ public partial class ManufacturersViewModel : ViewModelBase
         try
         {
             var vendors = await _apiService.GetVendorsAsync();
-            Vendors = new ObservableCollection<Vendor>(vendors.OrderBy(v => v.Name));
+            var spools = await _apiService.GetSpoolsAsync(allowArchived: false);
+
+            var vendorStock = spools
+                .Where(s => s.Filament?.Vendor != null && s.RemainingWeight.HasValue)
+                .GroupBy(s => s.Filament!.Vendor!.Id)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Sum(s => s.RemainingWeight!.Value) / 1000.0
+                );
+
+            Vendors = new ObservableCollection<VendorWithStock>(
+                vendors.OrderBy(v => v.Name).Select(v => new VendorWithStock
+                {
+                    Vendor = v,
+                    StockKg = vendorStock.ContainsKey(v.Id) ? vendorStock[v.Id] : 0
+                })
+            );
 
             StatusMessage = $"Loaded {Vendors.Count} manufacturers";
         }
@@ -142,7 +159,7 @@ public partial class ManufacturersViewModel : ViewModelBase
 
             if (result != null)
             {
-                SelectedVendor = Vendors.FirstOrDefault(v => v.Id == result.Id);
+                SelectedVendor = Vendors.FirstOrDefault(v => v.Vendor.Id == result.Id);
             }
             else
             {
@@ -165,14 +182,14 @@ public partial class ManufacturersViewModel : ViewModelBase
 
     private void RequestDelete()
     {
-        if (SelectedVendor is null)
+        if (SelectedVendor?.Vendor is null)
         {
             StatusMessage = "Select a manufacturer to delete";
             return;
         }
 
         IsDeleteConfirmVisible = true;
-        StatusMessage = $"Confirm delete manufacturer #{SelectedVendor.Id}?";
+        StatusMessage = $"Confirm delete manufacturer #{SelectedVendor.Vendor.Id}?";
     }
 
     private void CancelDelete()
@@ -183,16 +200,16 @@ public partial class ManufacturersViewModel : ViewModelBase
 
     private async Task ConfirmDeleteAsync()
     {
-        if (SelectedVendor is null)
+        if (SelectedVendor?.Vendor is null)
             return;
 
         IsLoading = true;
         IsDeleteConfirmVisible = false;
-        StatusMessage = $"Deleting manufacturer #{SelectedVendor.Id}...";
+        StatusMessage = $"Deleting manufacturer #{SelectedVendor.Vendor.Id}...";
 
         try
         {
-            await _apiService.DeleteVendorAsync(SelectedVendor.Id);
+            await _apiService.DeleteVendorAsync(SelectedVendor.Vendor.Id);
             SelectedVendor = null;
             EditVendor = new VendorEditModel();
             IsNew = false;
@@ -227,9 +244,15 @@ public partial class ManufacturersViewModel : ViewModelBase
         }
 
         IsNew = false;
-        EditVendor = VendorEditModel.FromVendor(SelectedVendor);
+        EditVendor = VendorEditModel.FromVendor(SelectedVendor.Vendor);
         StatusMessage = "Reverted changes";
     }
+}
+
+public class VendorWithStock
+{
+    public Vendor Vendor { get; set; } = null!;
+    public double StockKg { get; set; }
 }
 
 public partial class VendorEditModel : ObservableObject

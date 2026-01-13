@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Net.Http;
@@ -21,13 +22,13 @@ public partial class FilamentsViewModel : ViewModelBase
     private string _statusMessage = string.Empty;
 
     [ObservableProperty]
-    private ObservableCollection<Filament> _filaments = new();
+    private ObservableCollection<FilamentWithStock> _filaments = new();
 
     [ObservableProperty]
     private ObservableCollection<Vendor> _vendors = new();
 
     [ObservableProperty]
-    private Filament? _selectedFilament;
+    private FilamentWithStock? _selectedFilament;
 
     [ObservableProperty]
     private FilamentEditModel _editFilament = new();
@@ -58,21 +59,21 @@ public partial class FilamentsViewModel : ViewModelBase
     public IRelayCommand CancelDeleteCommand { get; }
     public IRelayCommand CancelEditCommand { get; }
 
-    partial void OnSelectedFilamentChanged(Filament? value)
+    partial void OnSelectedFilamentChanged(FilamentWithStock? value)
     {
         IsDeleteConfirmVisible = false;
 
-        if (value is null)
+        if (value?.Filament is null)
             return;
 
         IsNew = false;
-        EditFilament = FilamentEditModel.FromFilament(value, Vendors);
-        StatusMessage = $"Selected filament #{value.Id}";
+        EditFilament = FilamentEditModel.FromFilament(value.Filament, Vendors);
+        StatusMessage = $"Selected filament #{value.Filament.Id}";
     }
 
     public async Task RefreshAsync()
     {
-        var selectedId = SelectedFilament?.Id;
+        var selectedId = SelectedFilament?.Filament?.Id;
 
         IsLoading = true;
         StatusMessage = "Loading filaments...";
@@ -83,12 +84,28 @@ public partial class FilamentsViewModel : ViewModelBase
             Vendors = new ObservableCollection<Vendor>(vendors.OrderBy(v => v.Name));
 
             var filaments = await _apiService.GetFilamentsAsync();
-            Filaments = new ObservableCollection<Filament>(filaments.OrderBy(f => f.Name));
+            var spools = await _apiService.GetSpoolsAsync(allowArchived: false);
+
+            var filamentStock = spools
+                .Where(s => s.Filament != null && s.RemainingWeight.HasValue)
+                .GroupBy(s => s.Filament!.Id)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Sum(s => s.RemainingWeight!.Value) / 1000.0
+                );
+
+            Filaments = new ObservableCollection<FilamentWithStock>(
+                filaments.OrderBy(f => f.Name).Select(f => new FilamentWithStock
+                {
+                    Filament = f,
+                    StockKg = filamentStock.ContainsKey(f.Id) ? filamentStock[f.Id] : 0
+                })
+            );
 
             StatusMessage = $"Loaded {Filaments.Count} filaments";
 
             if (selectedId.HasValue)
-                SelectedFilament = Filaments.FirstOrDefault(f => f.Id == selectedId.Value);
+                SelectedFilament = Filaments.FirstOrDefault(f => f.Filament.Id == selectedId.Value);
         }
         catch (HttpRequestException ex)
         {
@@ -171,14 +188,14 @@ public partial class FilamentsViewModel : ViewModelBase
 
     private void RequestDelete()
     {
-        if (SelectedFilament is null)
+        if (SelectedFilament?.Filament is null)
         {
             StatusMessage = "Select a filament to delete";
             return;
         }
 
         IsDeleteConfirmVisible = true;
-        StatusMessage = $"Confirm delete filament #{SelectedFilament.Id}?";
+        StatusMessage = $"Confirm delete filament #{SelectedFilament.Filament.Id}?";
     }
 
     private void CancelDelete()
@@ -189,16 +206,16 @@ public partial class FilamentsViewModel : ViewModelBase
 
     private async Task ConfirmDeleteAsync()
     {
-        if (SelectedFilament is null)
+        if (SelectedFilament?.Filament is null)
             return;
 
         IsLoading = true;
         IsDeleteConfirmVisible = false;
-        StatusMessage = $"Deleting filament #{SelectedFilament.Id}...";
+        StatusMessage = $"Deleting filament #{SelectedFilament.Filament.Id}...";
 
         try
         {
-            await _apiService.DeleteFilamentAsync(SelectedFilament.Id);
+            await _apiService.DeleteFilamentAsync(SelectedFilament.Filament.Id);
             SelectedFilament = null;
             EditFilament = new FilamentEditModel();
             IsNew = false;
@@ -233,9 +250,15 @@ public partial class FilamentsViewModel : ViewModelBase
         }
 
         IsNew = false;
-        EditFilament = FilamentEditModel.FromFilament(SelectedFilament, Vendors);
+        EditFilament = FilamentEditModel.FromFilament(SelectedFilament.Filament, Vendors);
         StatusMessage = "Reverted changes";
     }
+}
+
+public class FilamentWithStock
+{
+    public Filament Filament { get; set; } = null!;
+    public double StockKg { get; set; }
 }
 
 public partial class FilamentEditModel : ObservableObject

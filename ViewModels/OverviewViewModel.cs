@@ -39,15 +39,48 @@ public partial class OverviewViewModel : ViewModelBase
     [ObservableProperty]
     private double _totalFilamentKg;
 
+    [ObservableProperty]
+    private double _filteredFilamentKg;
+
+    [ObservableProperty]
+    private bool _isColorSpoolsDialogVisible;
+
+    [ObservableProperty]
+    private ObservableCollection<string> _materialTypes = new();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FilteredMaterialName))]
+    private string _selectedMaterialType = "All Materials";
+
+    public string FilteredMaterialName => SelectedMaterialType == "All Materials" ? "" : SelectedMaterialType;
+
+    [ObservableProperty]
+    private string _selectedColorName = string.Empty;
+
+    [ObservableProperty]
+    private ObservableCollection<Spool> _colorSpools = new();
+
+    private List<Spool> _allSpools = new();
+
     public OverviewViewModel()
     {
         _apiService = new SpoolmanApiService();
         _colorService = new ColorClusteringService();
 
         LoadDataCommand = new AsyncRelayCommand(LoadDataAsync);
+        CloseColorSpoolsDialogCommand = new RelayCommand(CloseColorSpoolsDialog);
+    }
+
+    partial void OnSelectedMaterialTypeChanged(string value)
+    {
+        if (_allSpools.Count > 0)
+        {
+            RefreshFilteredData();
+        }
     }
 
     public ICommand LoadDataCommand { get; }
+    public ICommand CloseColorSpoolsDialogCommand { get; }
 
     private string NormalizeMaterialType(string? material)
     {
@@ -106,9 +139,21 @@ public partial class OverviewViewModel : ViewModelBase
 
             StatusMessage = $"Processing {spools.Count} spools...";
 
+            _allSpools = spools;
+
+            // Populate material types dropdown
+            var materials = spools
+                .Where(s => s.Filament != null)
+                .Select(s => NormalizeMaterialType(s.Filament!.Material))
+                .Distinct()
+                .OrderBy(m => m)
+                .ToList();
+            materials.Insert(0, "All Materials");
+            MaterialTypes = new ObservableCollection<string>(materials);
+            SelectedMaterialType = "All Materials";
+
             CalculateFilamentTypeStatistics(spools);
-            CalculateColorStatistics(spools);
-            CalculateColorPivotData(spools);
+            RefreshFilteredData();
 
             StatusMessage = $"✓ Overview complete - {spools.Count} spools, {TotalFilamentKg:F2} kg total";
         }
@@ -128,6 +173,21 @@ public partial class OverviewViewModel : ViewModelBase
         {
             IsLoading = false;
         }
+    }
+
+    private void RefreshFilteredData()
+    {
+        var filteredSpools = SelectedMaterialType == "All Materials"
+            ? _allSpools
+            : _allSpools.Where(s => s.Filament != null && NormalizeMaterialType(s.Filament.Material) == SelectedMaterialType).ToList();
+
+        // Calculate filtered total
+        FilteredFilamentKg = filteredSpools
+            .Where(s => s.RemainingWeight.HasValue)
+            .Sum(s => s.RemainingWeight!.Value) / 1000.0;
+
+        CalculateColorStatistics(filteredSpools);
+        CalculateColorPivotData(filteredSpools);
     }
 
     private void CalculateFilamentTypeStatistics(List<Spool> spools)
@@ -194,90 +254,41 @@ public partial class OverviewViewModel : ViewModelBase
         var colorMaterialGroups = coloredSpools
             .GroupBy(s => new
             {
-                Color = s.Filament!.ColorHex!,
+                ClusterName = _colorService.GetColorName(s.Filament!.ColorHex!),
+                ClusterHex = _colorService.GetClusterHex(_colorService.GetColorName(s.Filament!.ColorHex!)),
                 Material = NormalizeMaterialType(s.Filament.Material)
             })
             .Select(g => new
             {
-                g.Key.Color,
+                g.Key.ClusterName,
+                g.Key.ClusterHex,
                 g.Key.Material,
                 WeightKg = g.Sum(s => s.RemainingWeight!.Value) / 1000.0
             })
             .ToList();
 
-        var colorWeights = colorMaterialGroups
-            .GroupBy(x => x.Color)
-            .ToDictionary(g => g.Key, g => g.Sum(x => x.WeightKg));
-
-        var clusteredColors = _colorService.ClusterColors(colorWeights, threshold: 25.0);
-        var clusterKeys = clusteredColors.Keys.ToList();
-
-        var colorToCluster = new Dictionary<string, string>();
-        foreach (var originalColor in colorWeights.Keys)
-        {
-            var nearest = clusterKeys
-                .Select(k => new { Key = k, Distance = CalculateColorDistance(k, originalColor) })
-                .OrderBy(x => x.Distance)
-                .FirstOrDefault();
-
-            var mapped = (nearest != null && nearest.Distance <= 35.0) ? nearest.Key : originalColor;
-            colorToCluster[originalColor] = mapped;
-
-            if (!clusterKeys.Contains(mapped))
-                clusterKeys.Add(mapped);
-        }
-
-        var clusteredData = colorMaterialGroups
-            .Select(x => new
-            {
-                Cluster = colorToCluster[x.Color],
-                x.Material,
-                x.WeightKg
-            })
-            .GroupBy(x => new { x.Cluster, x.Material })
-            .Select(g => new
-            {
-                g.Key.Cluster,
-                g.Key.Material,
-                WeightKg = g.Sum(x => x.WeightKg)
-            })
-            .ToList();
-
-        var materials = coloredSpools
-            .Select(s => NormalizeMaterialType(s.Filament!.Material))
-            .Distinct()
-            .OrderBy(m => m)
-            .ToList();
-
         var pivotRows = new List<PivotGridRow>();
 
-        foreach (var clusterColor in clusteredData.Select(x => x.Cluster).Distinct().OrderBy(c => c))
+        foreach (var clusterGroup in colorMaterialGroups.GroupBy(x => new { x.ClusterName, x.ClusterHex }))
         {
             var row = new PivotGridRow
             {
-                ColorHex = clusterColor,
-                ColorName = _colorService.GetColorName(clusterColor)
+                ColorHex = clusterGroup.Key.ClusterHex,
+                ColorName = clusterGroup.Key.ClusterName
             };
 
-            foreach (var material in materials)
+            foreach (var materialGroup in clusterGroup)
             {
-                var totalKg = clusteredData
-                    .Where(x => x.Cluster == clusterColor && x.Material == material)
-                    .Sum(x => x.WeightKg);
-
-                if (totalKg > 0)
+                switch (materialGroup.Material)
                 {
-                    switch (material)
-                    {
-                        case "PLA": row.PLA = totalKg; break;
-                        case "ABS": row.ABS = totalKg; break;
-                        case "PETG": row.PETG = totalKg; break;
-                        case "TPU": row.TPU = totalKg; break;
-                        case "Nylon": row.Nylon = totalKg; break;
-                        case "ASA": row.ASA = totalKg; break;
-                        case "PC": row.PC = totalKg; break;
-                        default: row.Other += totalKg; break;
-                    }
+                    case "PLA": row.PLA += materialGroup.WeightKg; break;
+                    case "ABS": row.ABS += materialGroup.WeightKg; break;
+                    case "PETG": row.PETG += materialGroup.WeightKg; break;
+                    case "TPU": row.TPU += materialGroup.WeightKg; break;
+                    case "Nylon": row.Nylon += materialGroup.WeightKg; break;
+                    case "ASA": row.ASA += materialGroup.WeightKg; break;
+                    case "PC": row.PC += materialGroup.WeightKg; break;
+                    default: row.Other += materialGroup.WeightKg; break;
                 }
             }
 
@@ -288,7 +299,7 @@ public partial class OverviewViewModel : ViewModelBase
         }
 
         ColorPivotData = new ObservableCollection<PivotGridRow>(
-            pivotRows.OrderByDescending(r => r.TotalKg));
+            pivotRows.OrderBy(r => r.ColorName));
     }
 
     private void CalculateColorStatistics(List<Spool> spools)
@@ -309,14 +320,15 @@ public partial class OverviewViewModel : ViewModelBase
             .GroupBy(s => s.Filament!.ColorHex!)
             .ToDictionary(g => g.Key, g => g.Sum(s => s.RemainingWeight!.Value) / 1000.0);
 
-        var clusteredColors = _colorService.ClusterColors(colorWeights, threshold: 40.0);
+        var clusteredColors = _colorService.ClusterColorsByName(colorWeights);
 
         var pieSeries = new List<ISeries>();
 
-        foreach (var colorGroup in clusteredColors.OrderByDescending(c => c.Value).Take(10))
+        foreach (var colorGroup in clusteredColors.OrderByDescending(c => c.Value))
         {
-            var hexColor = colorGroup.Key;
+            var clusterName = colorGroup.Key;
             var totalKg = colorGroup.Value;
+            var hexColor = _colorService.GetClusterHex(clusterName);
 
             try
             {
@@ -327,7 +339,7 @@ public partial class OverviewViewModel : ViewModelBase
                 pieSeries.Add(new PieSeries<double>
                 {
                     Values = new[] { totalKg },
-                    Name = $"{_colorService.GetColorName(hexColor)} ({totalKg:F1} kg)",
+                    Name = $"{clusterName} ({totalKg:F1} kg)",
                     DataLabelsPaint = new SolidColorPaint(SKColors.White),
                     DataLabelsSize = 12,
                     DataLabelsPosition = LiveChartsCore.Measure.PolarLabelsPosition.Middle,
@@ -361,6 +373,59 @@ public partial class OverviewViewModel : ViewModelBase
         {
             return double.MaxValue;
         }
+    }
+
+    public async Task ShowSpoolsByColorAsync(string seriesName)
+    {
+        // Extract color name from series name (format: "Color Name (X.XX kg)")
+        var colorName = seriesName;
+        var parenIndex = seriesName.IndexOf('(');
+        if (parenIndex > 0)
+        {
+            colorName = seriesName.Substring(0, parenIndex).Trim();
+        }
+
+        SelectedColorName = colorName;
+
+        // Filter by both color cluster and selected material type
+        var filteredSpools = _allSpools
+            .Where(s => s.Filament != null &&
+                       !string.IsNullOrEmpty(s.Filament.ColorHex) &&
+                       s.RemainingWeight.HasValue &&
+                       _colorService.GetColorName(s.Filament.ColorHex!) == colorName)
+            .ToList();
+
+        // Apply material filter if not "All Materials"
+        if (SelectedMaterialType != "All Materials")
+        {
+            filteredSpools = filteredSpools
+                .Where(s => NormalizeMaterialType(s.Filament!.Material) == SelectedMaterialType)
+                .ToList();
+        }
+
+        ColorSpools = new ObservableCollection<Spool>(filteredSpools.OrderByDescending(s => s.RemainingWeight ?? 0));
+        IsColorSpoolsDialogVisible = true;
+
+        await Task.CompletedTask;
+    }
+
+    private void CloseColorSpoolsDialog()
+    {
+        IsColorSpoolsDialogVisible = false;
+    }
+
+    public void OnMaterialTypeChartClicked(string seriesName)
+    {
+        // Extract material name from series name (format: "Material (X.XX kg)")
+        var materialName = seriesName;
+        var parenIndex = seriesName.IndexOf('(');
+        if (parenIndex > 0)
+        {
+            materialName = seriesName.Substring(0, parenIndex).Trim();
+        }
+
+        // Set the filter dropdown to this material
+        SelectedMaterialType = materialName;
     }
 }
 

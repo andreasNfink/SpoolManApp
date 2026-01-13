@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:SpoolManApp.ViewModels"
+             xmlns:local="clr-namespace:SpoolManApp.Views"
              xmlns:dg="clr-namespace:Avalonia.Controls;assembly=Avalonia.Controls.DataGrid"
              mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="800"
              x:Class="SpoolManApp.Views.SpoolsView"
@@ -12,10 +13,11 @@
     <vm:SpoolsViewModel />
   </Design.DataContext>
 
-  <ScrollViewer Background="#1E1E1E">
-    <StackPanel Margin="20" Spacing="14">
+  <Grid>
+    <ScrollViewer Background="#1E1E1E">
+      <StackPanel Margin="20" Spacing="14">
 
-      <TextBlock Text="Spools"
+        <TextBlock Text="Spools"
                  FontSize="28"
                  FontWeight="Bold"
                  Foreground="#E0E0E0"/>
@@ -54,6 +56,7 @@
                       SelectedItem="{Binding SelectedSpool, Mode=TwoWay}"
                       IsReadOnly="True"
                       AutoGenerateColumns="False"
+                      CanUserResizeColumns="True"
                       GridLinesVisibility="All">
             <dg:DataGrid.Columns>
               <dg:DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="60"/>
@@ -70,7 +73,7 @@
                   </DataTemplate>
                 </dg:DataGridTemplateColumn.CellTemplate>
               </dg:DataGridTemplateColumn>
-              <dg:DataGridTextColumn Header="Color Name" Binding="{Binding Filament.ColorHex, Converter={StaticResource ColorHexToNameConverter}}" Width="100"/>
+              <dg:DataGridTextColumn Header="Color Name" Binding="{Binding ColorName}" Width="100"/>
               <dg:DataGridTemplateColumn Header="Remaining (g)" Width="120">
                 <dg:DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
@@ -118,10 +121,17 @@
                 CornerRadius="8"
                 Padding="14">
           <StackPanel Spacing="10">
-            <TextBlock Text="Details"
-                       FontSize="18"
-                       FontWeight="SemiBold"
-                       Foreground="#E0E0E0"/>
+            <Grid ColumnDefinitions="*,10,Auto">
+              <TextBlock Grid.Column="0"
+                         Text="Details"
+                         FontSize="18"
+                         FontWeight="SemiBold"
+                         Foreground="#E0E0E0"/>
+              <Button Grid.Column="2"
+                      Content="Measure"
+                      Command="{Binding MeasureCommand}"
+                      IsEnabled="{Binding !IsLoading}"/>
+            </Grid>
 
             <Grid ColumnDefinitions="Auto,12,Auto" Margin="0,0,0,10">
               <Border Grid.Column="0" 
@@ -184,6 +194,21 @@
             <TextBlock Text="Comment" Foreground="#B0B0B0"/>
             <TextBox Text="{Binding EditSpool.Comment, Mode=TwoWay}" AcceptsReturn="True" Height="90"/>
 
+            <!-- Spool Visualization -->
+            <Border Background="#1E1E1E"
+                    BorderBrush="#3F3F46"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="10"
+                    HorizontalAlignment="Center"
+                    Margin="0,10,0,0">
+              <local:SpoolVisualization 
+                FilamentColorHex="{Binding EditSpool.SelectedFilament.ColorHex}"
+                FillPercentage="{Binding EditSpool.FillPercentage}"
+                Width="300" 
+                Height="300"/>
+            </Border>
+
             <TextBlock Text="New item (not saved yet)"
                        Foreground="#808080"
                        FontStyle="Italic"
@@ -210,7 +235,103 @@
 
       </Grid>
 
-    </StackPanel>
-  </ScrollViewer>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- Measure Popup - overlay on top of everything -->
+    <Border Background="#CC000000"
+            IsVisible="{Binding IsMeasurePopupOpen}"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Stretch"
+            ZIndex="1000">
+      <Border Background="#2D2D30"
+              BorderBrush="#3F3F46"
+              BorderThickness="2"
+              CornerRadius="12"
+              Padding="28"
+              MaxWidth="600"
+              HorizontalAlignment="Center"
+              VerticalAlignment="Center">
+        <StackPanel Spacing="16">
+          <TextBlock Text="Measure Spool Weight"
+                     FontSize="20"
+                     FontWeight="Bold"
+                     Foreground="#E0E0E0"/>
+
+          <StackPanel Spacing="8">
+            <TextBlock Text="Spool Empty Weight (g)" Foreground="#B0B0B0"/>
+            <TextBox Text="{Binding MeasureEmptyWeight, Mode=TwoWay}" 
+                     Watermark="Enter empty spool weight"/>
+          </StackPanel>
+
+          <StackPanel Spacing="8">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Grid.Column="0" Text="Measured Weight (g)" Foreground="#B0B0B0"/>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                <Ellipse Width="10" Height="10" VerticalAlignment="Center"
+                         Fill="{Binding !IsScaleConnected, Converter={StaticResource BoolToColorConverter}}"/>
+                <TextBlock Text="{Binding ScaleStatusMessage}" 
+                           Foreground="#B0B0B0" 
+                           FontSize="12"
+                           VerticalAlignment="Center"/>
+              </StackPanel>
+            </Grid>
+            <TextBox Name="MeasuredWeightTextBox"
+                     Text="{Binding MeasuredWeight, Mode=TwoWay}" 
+                     Watermark="Enter weight or place on scale"
+                     FontSize="18"
+                     FontWeight="Bold">
+              <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding MeasureOkCommand}"/>
+              </TextBox.KeyBindings>
+            </TextBox>
+          </StackPanel>
+
+          <StackPanel Spacing="8">
+            <TextBlock Text="Remaining Weight (g)" Foreground="#B0B0B0"/>
+            <TextBox IsReadOnly="True" 
+                     Text="{Binding CalculatedRemainingWeight, StringFormat={}{0:F1}, FallbackValue='', TargetNullValue=''}">
+              <TextBox.Foreground>
+                <MultiBinding Converter="{StaticResource NullableDoubleToColorConverter}">
+                  <Binding Path="CalculatedRemainingWeight"/>
+                  <Binding Path="EditSpool.InitialWeight"/>
+                </MultiBinding>
+              </TextBox.Foreground>
+            </TextBox>
+          </StackPanel>
+
+          <!-- Spool Visualization -->
+          <Border Background="#1E1E1E"
+                  BorderBrush="#3F3F46"
+                  BorderThickness="1"
+                  CornerRadius="6"
+                  Padding="12"
+                  HorizontalAlignment="Center">
+            <local:SpoolVisualization 
+              FilamentColorHex="{Binding EditSpool.SelectedFilament.ColorHex}"
+              FillPercentage="{Binding MeasureFillPercentage}"
+              Width="300" 
+              Height="300"/>
+          </Border>
+
+          <StackPanel Orientation="Horizontal" 
+                      HorizontalAlignment="Right" 
+                      Spacing="10">
+            <Button Content="Cancel" 
+                    Command="{Binding MeasureCancelCommand}"
+                    Width="100"/>
+            <Button Content="OK" 
+                    Command="{Binding MeasureOkCommand}"
+                    IsEnabled="{Binding !IsRemainingWeightNegative}"
+                    Width="100">
+              <Button.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding MeasureOkCommand}"/>
+              </Button.KeyBindings>
+            </Button>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </Border>
+  </Grid>
 
 </UserControl>

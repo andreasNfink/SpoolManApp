@@ -1,10 +1,13 @@
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
+using SpoolManApp.Services;
 
 namespace SpoolManApp.Models;
 
 public class Spool
 {
+    private static readonly ColorClusteringService _colorService = new();
+
     [JsonPropertyName("id")]
     public int Id { get; set; }
 
@@ -55,4 +58,10 @@ public class Spool
 
     [JsonPropertyName("extra")]
     public Dictionary<string, object>? Extra { get; set; }
+
+    // Computed property for color name (for sorting)
+    [JsonIgnore]
+    public string ColorName => Filament?.ColorHex != null 
+        ? _colorService.GetColorName(Filament.ColorHex) 
+        : "Unknown";
 }

@@ -11,6 +11,8 @@
         <converters:RemainingWeightToColorConverter x:Key="RemainingWeightToColorConverter"/>
         <converters:ManufacturerNameToLogoConverter x:Key="ManufacturerNameToLogoConverter"/>
         <converters:ColorHexToNameConverter x:Key="ColorHexToNameConverter"/>
+        <converters:BoolToColorConverter x:Key="BoolToColorConverter"/>
+        <converters:NullableDoubleToColorConverter x:Key="NullableDoubleToColorConverter"/>
     </Application.Resources>
 
     <Application.DataTemplates>
