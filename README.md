@@ -1,103 +1,238 @@
 # SpoolManApp
 
-A modern desktop application for managing and analyzing 3D printer filament spools using the Spoolman API.
+A modern cross-platform desktop application for managing and analyzing 3D printer filament spools using the [Spoolman](https://github.com/Donkie/Spoolman) API.
+
+![License](https://img.shields.io/badge/license-MIT-blue.svg)
+![.NET](https://img.shields.io/badge/.NET-9.0-purple.svg)
+![Avalonia](https://img.shields.io/badge/Avalonia-11.3-red.svg)
 
 ## Features
 
-### Analysis Dashboard
-- **Filament Statistics**: View total filament amounts in kilograms
-- **Pie Charts**: Interactive pie charts showing filament distribution by type/material
-- **Color Clustering**: Intelligent color grouping using CIEDE2000 color distance algorithm
-- **Pivot Grid**: Analyze filament amounts by clustered colors and material types
+### 📊 Overview Dashboard
+- **Real-time Statistics**: Total filament inventory displayed in kilograms
+- **Interactive Pie Charts**: 
+  - Material type distribution (PLA, PETG, ABS, TPU, etc.)
+  - Color cluster distribution with intelligent grouping
+  - Click-through filtering to view specific spools
+- **Pivot Grid Analysis**: Cross-tabulate filament amounts by color and material type
+- **Material Filtering**: Filter charts by specific material types
 
-### Technology Stack
-- **Framework**: Avalonia 11.x with .NET 9
-- **Architecture**: MVVM pattern with CommunityToolkit.Mvvm
-- **Charting**: LiveCharts2 for interactive visualizations
-- **API**: Connects to Spoolman REST API (http://homeassistant.local:7912/api/v1/)
+### 🎨 Intelligent Color Clustering
+- **Fixed 10-Cluster System**: Consistent color grouping across all views
+  - Black, Blue, Light Blue, Red, Yellow, Orange, Green, Light Green, Dark Green, White, Grey
+- **CIEDE2000 Algorithm**: Perceptual color distance matching for accurate clustering
+- **Automatic Assignment**: Colors are automatically assigned to the nearest cluster
+- **Visual Indicators**: Color swatches throughout the interface
+
+### 📦 Spool Management
+- **Full CRUD Operations**: Create, read, update, and delete spools
+- **Visual Spool Rendering**: Custom Canvas-based spool visualization showing:
+  - Realistic fill levels with area-based physics
+  - Gradient layering for 3D effect
+  - Color-coded indicators (green/yellow/orange/red based on remaining weight)
+- **Smart Search & Filtering**: Search by filament name, vendor, location, or ID
+- **Material Class Filtering**: Filter spools by material type
+- **Live Weight Measurement**: 
+  - Dymo M10 digital scale integration via USB HID
+  - Real-time weight polling at 250ms intervals
+  - Automatic weight calculation (measured - empty spool weight)
+  - One-click save after measurement
+- **Detailed Editor**: Edit all spool properties including:
+  - Price, weights (remaining, initial, empty), lengths
+  - Location, lot number, comments
+  - Archive status
+
+### 🧵 Filament Management
+- **Stock Tracking**: Automatic calculation of total stock weight per filament type
+- **Vendor Association**: View filament manufacturer information
+- **Color Visualization**: Hex color display with cluster name conversion
+
+### 🏢 Manufacturer Management
+- **Vendor Overview**: List all manufacturers with total stock weights
+- **Logo Support**: Display manufacturer logos from Assets folder
+- **Stock Aggregation**: Automatic calculation of total inventory per vendor
+
+### 🎨 Custom Controls
+- **SpoolVisualization**: Reusable Avalonia UserControl for rendering spools
+  - Area-based fill calculation: `radius² = innerRadius² + fill × (maxRadius² - innerRadius²)`
+  - 4-spoke structural design with filament layers in gaps
+  - Dynamic color rendering from hex values
+  - Automatic gradient generation for depth perception
+
+## Technology Stack
+
+- **Framework**: [Avalonia UI 11.3](https://avaloniaui.net/) - Cross-platform XAML-based UI framework
+- **.NET**: 9.0 (latest LTS)
+- **Architecture**: MVVM with [CommunityToolkit.Mvvm](https://learn.microsoft.com/en-us/dotnet/communitytoolkit/mvvm/) 8.4
+- **Charting**: [LiveChartsCore 2.0](https://livecharts.dev/) with SkiaSharp rendering
+- **Hardware Integration**: [HidSharp 2.6](https://www.zer7.com/software/hidsharp) for USB scale communication
+- **JSON**: Newtonsoft.Json for API serialization and configuration
+- **HTTP**: System.Net.Http.Json for REST API communication
 
 ## Getting Started
 
 ### Prerequisites
-- .NET 9 SDK
-- Spoolman server running (tested with http://homeassistant.local:7912/)
+- [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
+- [Spoolman server](https://github.com/Donkie/Spoolman) running and accessible
+- (Optional) Dymo M10 digital scale for weight measurement
 
 ### Installation
 
-1. Clone the repository:
-```bash
-git clone <repository-url>
-cd SpoolManApp
-```
+1. **Clone the repository**:
+   ```bash
+   git clone https://github.com/yourusername/SpoolManApp.git
+   cd SpoolManApp
+   ```
 
-2. Restore dependencies:
-```bash
-dotnet restore
-```
+2. **Configure API endpoint** (optional):
+   
+   Edit `appsettings.json` to point to your Spoolman instance:
+   ```json
+   {
+     "SpoolmanApi": {
+       "BaseUrl": "http://your-server:7912/api/v1/"
+     }
+   }
+   ```
 
-3. Build the application:
-```bash
-dotnet build
-```
+3. **Restore dependencies**:
+   ```bash
+   dotnet restore
+   ```
 
-4. Run the application:
+4. **Build the application**:
+   ```bash
+   dotnet build
+   ```
+
+5. **Run the application**:
+   ```bash
+   dotnet run
+   ```
+
+### Building for Distribution
+
 ```bash
-dotnet run
+# Windows
+dotnet publish -c Release -r win-x64 --self-contained
+
+# Linux
+dotnet publish -c Release -r linux-x64 --self-contained
+
+# macOS
+dotnet publish -c Release -r osx-x64 --self-contained
 ```
 
 ## Project Structure
 
 ```
 SpoolManApp/
-├── Models/              # Data models matching Spoolman API entities
-│   ├── Vendor.cs
-│   ├── Filament.cs
-│   └── Spool.cs
-├── Services/            # Business logic and API communication
-│   ├── SpoolmanApiService.cs
-│   └── ColorClusteringService.cs
-├── ViewModels/          # MVVM ViewModels
-│   ├── ViewModelBase.cs
-│   ├── MainWindowViewModel.cs
-│   └── AnalysisViewModel.cs
-├── Views/               # Avalonia XAML views
-│   ├── MainWindow.axaml
-│   └── AnalysisView.axaml
-├── Converters/          # Value converters
-│   └── HexToColorConverter.cs
-└── Assets/              # Application resources
+├── Models/                    # Data models & DTOs
+│   ├── Vendor.cs             # Manufacturer entity
+│   ├── Filament.cs           # Filament type entity
+│   ├── Spool.cs              # Spool entity
+│   └── ApiDtos.cs            # API request/response DTOs
+├── Services/                  # Business logic & integrations
+│   ├── SpoolmanApiService.cs # REST API client
+│   ├── ColorClusteringService.cs # CIEDE2000 color clustering
+│   ├── DymoScaleService.cs   # USB scale integration
+│   ├── ConfigurationService.cs # appsettings.json reader
+│   └── NumberParsing.cs      # Locale-safe number conversion
+├── ViewModels/                # MVVM ViewModels
+│   ├── ViewModelBase.cs      # Base ViewModel class
+│   ├── MainWindowViewModel.cs # Main window navigation
+│   ├── OverviewViewModel.cs  # Dashboard statistics
+│   ├── SpoolsViewModel.cs    # Spool management
+│   ├── FilamentsViewModel.cs # Filament overview
+│   └── ManufacturersViewModel.cs # Vendor overview
+├── Views/                     # Avalonia XAML views
+│   ├── MainWindow.axaml      # Main application window
+│   ├── OverviewView.axaml    # Dashboard view
+│   ├── SpoolsView.axaml      # Spool management view
+│   ├── FilamentsView.axaml   # Filament list view
+│   ├── ManufacturersView.axaml # Vendor list view
+│   └── SpoolVisualization.axaml # Custom spool renderer
+├── Converters/                # XAML value converters
+│   ├── HexToColorConverter.cs
+│   ├── ColorHexToNameConverter.cs
+│   ├── SpoolFillLevelToIconConverter.cs
+│   ├── RemainingWeightToColorConverter.cs
+│   ├── ManufacturerNameToLogoConverter.cs
+│   ├── BoolToColorConverter.cs
+│   └── NullableDoubleToColorConverter.cs
+├── Assets/                    # Application resources
+│   ├── SpoolIcons/           # Fill level indicator icons
+│   └── manufacturerlogos/    # Vendor logo images
+└── appsettings.json          # Configuration file
 ```
 
-## Color Clustering Algorithm
+## Configuration
 
-The application uses the CIEDE2000 color distance algorithm to group similar colors together. This provides:
-- More accurate color similarity than simple RGB distance
-- Human-perception-based color grouping
-- Configurable similarity threshold (default: 20.0)
+### API Endpoint
+The application reads the Spoolman API base URL from `appsettings.json`. If not present, it defaults to `http://homeassistant.local:7912/api/v1/`.
 
-Instead of seeing "Fire Red", "Dark Red", "Luminous Red" separately, they are grouped under a single "Red" cluster, making analysis more meaningful.
+### Material Normalization
+Materials are automatically normalized for consistent grouping:
+- PLA+ / PLA Basic / PLA Silk → **PLA**
+- PETG variants → **PETG**
+- ABS variants → **ABS**
+- TPU / Flexible → **TPU**
+- Nylon / PA → **Nylon**
+- PC / Polycarbonate → **PC**
 
-## API Configuration
+### Color Clustering
+The application uses a fixed 10-cluster system for consistent color grouping:
+- **Black** (#000000)
+- **Light Blue** (#40A0FF) - Brighter to differentiate from grey
+- **Blue** (#0000FF)
+- **Red** (#FF0000)
+- **Yellow** (#FFFF00)
+- **Orange** (#FFA500)
+- **Light Green** (#A0FFA0) - Brighter to differentiate from white
+- **Dark Green** (#006400)
+- **White** (#F0F0F0) - Off-white to catch bone/natural colors
+- **Grey** (#A0A0A0) - Catches silver/transparent filaments
 
-The application connects to the Spoolman API at `http://homeassistant.local:7912/api/v1/` by default. To change this:
+Colors are assigned using CIEDE2000 perceptual distance to the nearest cluster.
 
-1. Open `Services/SpoolmanApiService.cs`
-2. Modify the `BaseUrl` constant
+## Hardware Integration
 
-## Future Enhancements
+### Dymo M10 Digital Scale
+The application supports automatic weight reading from Dymo M10 USB scales:
+- **VID**: 0x0922 (Dymo Corporation)
+- **PID**: 0x8009 (M10 Digital Scale)
+- **Protocol**: USB HID
+- **Polling Rate**: 250ms
+- **Units**: Grams (automatic conversion from ounces)
 
-The architecture is designed to eventually support all Spoolman web UI features:
-- Spool management (add, edit, delete)
-- Filament type management
-- Vendor management
-- Weight tracking and usage statistics
-- Import/Export functionality
-- Settings management
+The scale is detected automatically when the Measure popup is opened and disconnects when closed.
+
+## Development
+
+### MVVM Pattern
+The application strictly follows MVVM architecture:
+- **Models**: Plain C# classes matching Spoolman API entities
+- **ViewModels**: CommunityToolkit.Mvvm with `[ObservableProperty]` and `[RelayCommand]` attributes
+- **Views**: Avalonia XAML with compiled bindings enabled by default
+
+### Async/Await
+All API calls and long-running operations use async/await to maintain UI responsiveness. The `IsLoading` property triggers loading indicators during operations.
+
+### Number Handling
+All number input/output uses `NumberParsing.ParseNullableDouble()` and `FormatNullableDouble()` for locale-safe parsing (handles both comma and period decimal separators).
+
+### Event Handling
+- **Pie Charts**: Use `DataPointerDown` event (not `ChartPointPointerDown`)
+- **Focus Management**: Subscribe to ViewModel `PropertyChanged` in code-behind
+- **Popups**: Use Grid with `ZIndex="1000"` and semi-transparent overlay
 
 ## License
 
-[Your License Here]
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
-## Contributing
+## Acknowledgments
 
-Contributions are welcome! Please feel free to submit pull requests.
+- [Spoolman](https://github.com/Donkie/Spoolman) - The excellent filament management system this app integrates with
+- [Avalonia UI](https://avaloniaui.net/) - Cross-platform XAML framework
+- [LiveCharts](https://livecharts.dev/) - Beautiful charting library
+- CIEDE2000 algorithm for perceptual color distance calculation
