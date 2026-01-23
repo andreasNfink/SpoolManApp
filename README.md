@@ -6,6 +6,24 @@ A modern cross-platform desktop application for managing and analyzing 3D printe
 ![.NET](https://img.shields.io/badge/.NET-9.0-purple.svg)
 ![Avalonia](https://img.shields.io/badge/Avalonia-11.3-red.svg)
 
+## Why SpoolManApp?
+
+[Spoolman](https://github.com/Donkie/Spoolman) is an excellent filament management system, but its web interface has some limitations that SpoolManApp addresses:
+
+**📊 Advanced Statistics & Analytics**  
+While Spoolman excels at tracking individual spools, it lacks comprehensive statistical views. SpoolManApp provides interactive charts and pivot tables to answer questions like "How much red filament do I have in total?" — regardless of whether it's Sunlu Red, Bambu Fire Red, or eSun Bright Red. The intelligent color clustering system groups similar colors together, giving you meaningful insights at a glance.
+
+**🎨 Modern, Visual Interface**  
+SpoolManApp offers a sleek, dark-themed desktop experience with visual spool representations, real-time fill level indicators, and interactive charts. The custom spool visualization control shows you exactly how full each spool is with realistic 3D rendering.
+
+**⚖️ Hardware Integration**  
+Direct USB scale integration (Dymo M10 support) lets you weigh spools and update remaining amounts with a single click — no manual data entry required. The scale reads automatically and calculates remaining filament weight for you.
+
+**🔍 Smart Filtering & Search**  
+Filter your inventory by material type, search across multiple fields, and use the color clustering system to find all spools of a particular color family, even when they're from different manufacturers.
+
+SpoolManApp is a **companion application** to Spoolman — it uses the same database and API, so you can use both the web UI and desktop app interchangeably. All your data stays in Spoolman, accessible from anywhere.
+
 ## Features
 
 ### 📊 Overview Dashboard
